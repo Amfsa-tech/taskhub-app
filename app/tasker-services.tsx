@@ -81,6 +81,7 @@ export default function TaskerServicesScreen() {
   const personalFields = isRoleCreation ? roleMissing.filter((field) => !['mainCategories', 'subCategories', 'categories', 'services', 'university'].includes(field)) : [];
   const universitiesQuery = useUniversities();
   const [university, setUniversity] = useState('');
+  const [universityTouched, setUniversityTouched] = useState(false);
   const [universitySearch, setUniversitySearch] = useState('');
 
   const categoriesQuery = useCategories();
@@ -106,13 +107,14 @@ export default function TaskerServicesScreen() {
   }, [user, groups.length, hydrated]);
 
   useEffect(() => {
-    if (university || !user?.university) return;
-    const saved = typeof user.university === 'string' ? user.university : '';
+    if (universityTouched) return;
+    const saved = typeof user?.university === 'string' ? user.university : '';
     const match = universitiesQuery.data?.universities.find((item) => item._id === saved || item.name === saved);
-    if (match) setUniversity(match.name);
-  }, [university, user?.university, universitiesQuery.data]);
+    setUniversity(match?.name || saved);
+  }, [universityTouched, user?.university, universitiesQuery.data]);
 
-  const requiresUniversity = groups.some((group) => selectedCategories.has(group.main._id) && group.main.name.toLowerCase().includes('campus'));
+  const hasCampusServices = groups.some((group) => selectedCategories.has(group.main._id) && group.main.name.toLowerCase().includes('campus'));
+  const selectedUniversity = universitiesQuery.data?.universities.find((item) => item._id === university || item.name === university);
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (isAddingRole && accountType === 'tasker') {
@@ -122,8 +124,7 @@ export default function TaskerServicesScreen() {
       const incomplete = personalFields.filter((field) => !personalDraft[field]?.trim());
       setFieldErrors(incomplete);
       if (incomplete.length) throw new Error('Fill in the highlighted fields.');
-      if (requiresUniversity && !university) { setFieldErrors(['university']); throw new Error('Select your university.'); }
-      const services = { mainCategories: Array.from(selectedCategories), subCategories: Array.from(selectedServices), ...(requiresUniversity ? { university } : {}) };
+      const services = { mainCategories: Array.from(selectedCategories), subCategories: Array.from(selectedServices), university: hasCampusServices ? university || null : null };
       if (isRoleCreation) {
         if (!requirements) throw new Error('Your Tasker setup requirements are not available. Please retry.');
         await createRoleAndSwitch({ user_type: 'tasker', ...personalDraft, ...services });
@@ -327,14 +328,17 @@ export default function TaskerServicesScreen() {
           <TextInput accessibilityLabel={field} style={[styles.searchInput, { minHeight: 48, borderWidth: 1, borderColor: fieldErrors.includes(field) ? '#dc2626' : COLORS.border, borderRadius: 8, paddingHorizontal: 12 }]} value={personalDraft[field] || ''} onChangeText={(value) => setPersonalDraft((draft) => ({ ...draft, [field]: value }))} placeholder={field === 'dateOfBirth' ? 'YYYY-MM-DD' : ''} keyboardType={field === 'phoneNumber' ? 'phone-pad' : 'default'} />
           {fieldErrors.includes(field) && <Text accessibilityRole="alert" style={{ color: '#dc2626' }}>This field is required.</Text>}
         </View>)}
-        {requiresUniversity && <View style={{ gap: 8, marginBottom: 16 }}>
-          <Text style={styles.sectionLabel}>University</Text>
+        {hasCampusServices && <View style={{ gap: 8, marginBottom: 16 }}>
+          <Text style={styles.sectionLabel}>University (optional)</Text>
+          <Text style={{ fontFamily: 'Geist_400Regular', fontSize: 13, lineHeight: 19, color: COLORS.textSecondary }}>You do not need to be a student to offer services. Leave this blank if it does not apply to you.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="No university / Not applicable" accessibilityState={{ selected: !university }} onPress={() => { setUniversityTouched(true); setUniversity(''); }} style={{ minHeight: 48, justifyContent: 'center' }}>
+            <Text style={{ color: !university ? COLORS.brand : COLORS.textPrimary }}>No university / Not applicable{!university ? ' ✓' : ''}</Text>
+          </Pressable>
           <TextInput accessibilityLabel="Search university" value={universitySearch} onChangeText={setUniversitySearch} placeholder="Search your university" style={styles.searchInput} />
-          {!!university && <Text>Selected: {university}</Text>}
+          {!!university && <Text>Selected: {selectedUniversity?.name || 'Saved university'}</Text>}
           {universitiesQuery.isLoading && <ActivityIndicator color={COLORS.brand} />}
           {universitiesQuery.isError && <Pressable onPress={() => universitiesQuery.refetch()}><Text>Could not load universities. Tap to retry.</Text></Pressable>}
-          {(universitiesQuery.data?.universities || []).filter((item) => item.name.toLowerCase().includes(universitySearch.toLowerCase())).slice(0, 6).map((item) => <Pressable key={item._id} accessibilityRole="button" onPress={() => setUniversity(item.name)} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: item.name === university ? COLORS.brand : COLORS.textPrimary }}>{item.name}</Text></Pressable>)}
-          {fieldErrors.includes('university') && <Text accessibilityRole="alert" style={{ color: '#dc2626' }}>Please select your university.</Text>}
+          {(universitiesQuery.data?.universities || []).filter((item) => item.name.toLowerCase().includes(universitySearch.toLowerCase())).slice(0, 6).map((item) => <Pressable key={item._id} accessibilityRole="button" onPress={() => { setUniversityTouched(true); setUniversity(item.name); }} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: item.name === university ? COLORS.brand : COLORS.textPrimary }}>{item.name}</Text></Pressable>)}
         </View>}
         {fieldErrors.some((field) => ['mainCategories', 'subCategories', 'services'].includes(field)) && <Text accessibilityRole="alert" style={{ color: '#dc2626' }}>Select the required categories and services.</Text>}
         {/* Selected chips */}

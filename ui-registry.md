@@ -526,6 +526,8 @@ In `app/tasker-services.tsx`, reuse the services screen palette and spacing for 
 
 Profile switch cards describe the destination role: user mode uses “Post tasks and get things done”, while tasker mode uses “Earn money by completing tasks”.
 
+Tasker university affiliation is optional, including for campus services. Offer a 48-point No university / Not applicable action with the same purple selected state as university choices. Use muted 13-point Geist body text with 19-point line height to explain that student status is not required. Clearing a saved affiliation must persist through query refresh and submit null; the university directory may load or fail without disabling service submission.
+
 Both missing-role prompts offer Start onboarding and Link existing. The link screen keeps its original target role throughout session activation; disable credential editing once linked and offer Retry loading profile after a hydration error. Linked User creation reuses the existing white form, 48-point inputs, and purple primary button, prefilling name and supported country from the current profile. Keep the initial creation intent across role changes so retries refresh the profile instead of registering a separate account. Tasker service creation retries also hydrate the new profile without sending another creation/category update.
 
 ### Support Channels and Home Shortcuts — 2026-11-02

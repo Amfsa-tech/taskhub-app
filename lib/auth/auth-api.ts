@@ -197,7 +197,7 @@ export interface UpdateTaskerCategoriesPayload {
   /** Both arrays are required, and every entry must be a valid active category id. */
   mainCategories: string[];
   subCategories: string[];
-  university?: string;
+  university?: string | null;
 }
 
 /**
