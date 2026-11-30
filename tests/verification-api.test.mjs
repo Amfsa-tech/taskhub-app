@@ -27,6 +27,9 @@ test('mobile KYC adapter uses the authenticated primary endpoint and rejects inc
   }
   payload={data:{status:'approved',isVerified:true,isDuplicate:true,decisionCode:'duplicate_identity'}};
   assert.equal((await getKycStatus()).data.isVerified,false);
+  payload={data:{status:'approved',isVerified:true,isNameMismatch:true,decisionCode:'name_mismatch',message:'Contact support.'}};
+  assert.equal((await getKycStatus()).data.isVerified,false);
+  assert.equal((await getKycStatus()).data.isNameMismatch,true);
   payload={status:'success',data:{isVerified:true}};
   await assert.rejects(()=>getKycStatus(),/status is unavailable/);
 });

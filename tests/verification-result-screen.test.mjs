@@ -68,6 +68,17 @@ test('mobile shows submitted while pending, then duplicate support without retry
   assert.equal(fixture.record.data.data.isVerified,false);
   await act(async()=>fixture.renderer.unmount());
 });
+
+test('mobile name mismatch shows the server explanation and support without another capture attempt',async t=>{
+  const fixture=await mountScreen(t,{statuses:[{status:'rejected',isVerified:false,decisionCode:'name_mismatch',isNameMismatch:true,resubmissionAllowed:false,message:'The name on your government ID does not match your TaskHub account. Our support team will contact you.'}]});
+  await fixture.start();
+  assert.match(fixture.text(),/Our support team will contact you/);
+  assert.match(fixture.text(),/Contact Support/);
+  assert.equal(fixture.button('Retry with QoreID'),undefined);
+  assert.equal(fixture.button('Retry with Didit'),undefined);
+  assert.equal(fixture.calls(),1);
+  await act(async()=>fixture.renderer.unmount());
+});
 for(const networkError of [false,true])test(networkError?'mobile network failure stays processing':'mobile stops checking after 90 seconds',async t=>{
   const fixture=await mountScreen(t,{networkError,statuses:[{status:'in_progress',isVerified:false}]});
   await fixture.start();if(!networkError)await act(async()=>t.mock.timers.tick(90000));

@@ -33,6 +33,17 @@ test('duplicate and fraud decisions stop polling and require explicit retry perm
   assert.equal(verificationMessage({message:'Contact the team about your identity.'}),'Contact the team about your identity.');
 });
 
+test('name mismatch stays blocked until the backend explicitly authorizes resubmission',()=>{
+  const {isNameMismatch,verificationRetryBlocked,verificationPollInterval,verificationMessage}=load('lib/verification-status.ts');
+  for (const data of [{decisionCode:'name_mismatch'},{isNameMismatch:true}]) {
+    assert.equal(isNameMismatch(data),true);
+    assert.equal(verificationRetryBlocked({...data,status:'rejected',resubmissionAllowed:false}),true);
+    assert.equal(verificationRetryBlocked({...data,status:'not_started',resubmissionAllowed:true}),false);
+    assert.equal(verificationPollInterval({...data,status:'pending'}),false);
+    assert.match(verificationMessage(data),/support team will contact you/);
+  }
+});
+
 test('mobile duplicate state replaces loading and blocks both existing and newly revoked verification attempts',async()=>{
   let creates=0;const alerts=[],opened=[];
   const blocked={isVerified:false,decisionCode:'duplicate_identity',message:'Your identity is linked to another account. Contact support.',isDuplicate:true,isFraudFlagged:true,resubmissionAllowed:false};

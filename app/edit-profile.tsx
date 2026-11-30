@@ -61,6 +61,7 @@ export default function EditProfileScreen() {
   // Seeded from the live profile — never from placeholder copy.
   const [email, setEmail] = useState(user?.emailAddress ?? '');
   const names = profileNameParts(user);
+  const dateOfBirth = typeof user?.dateOfBirth === 'string' && Number.isFinite(Date.parse(user.dateOfBirth)) ? user.dateOfBirth.slice(0, 10) : '';
   const [firstName, setFirstName] = useState(names.firstName);
   const [lastName, setLastName] = useState(names.lastName);
   const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
@@ -225,8 +226,10 @@ export default function EditProfileScreen() {
               <View style={styles.input}><TextInput accessibilityLabel="Last name" style={styles.inputText}
                 value={lastName} onChangeText={edit('lastName', setLastName)} placeholder="Enter your last name"
                 placeholderTextColor={COLORS.placeholder} autoCorrect={false} editable={!pending && accountType !== 'tasker'} /></View>
-              {accountType === 'tasker' && <><Text style={{ color: COLORS.textSecondary, fontSize: 13, lineHeight: 19 }}>Your name must match your ID. Contact support to change it.</Text><SupportContactButton /></>}
+              {accountType === 'tasker' && <><Text style={{ color: COLORS.textSecondary, fontSize: 13, lineHeight: 19 }}>Your name and date of birth must match your government ID. Contact support to change them.</Text><SupportContactButton /></>}
             </View>
+
+            {accountType === 'tasker' && <View style={styles.field}><Text style={styles.fieldLabel}>Date of birth</Text><View style={styles.input}><TextInput accessibilityLabel="Date of birth" style={styles.inputText} value={dateOfBirth} placeholder="Not provided" placeholderTextColor={COLORS.placeholder} editable={false} /></View></View>}
 
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Email address</Text>

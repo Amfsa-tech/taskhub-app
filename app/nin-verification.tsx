@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isDuplicateIdentity, verificationRetryBlocked, verificationMessage } from '@/lib/verification-status';
+import { isNameMismatch, isDuplicateIdentity, verificationRetryBlocked, verificationMessage } from '@/lib/verification-status';
 import { SupportContactButton } from '@/components/taskhub/support-contact';
 import { ScreenHeader } from '@/components/taskhub/screen-header';
 import { createDiditKycSession, getKycStatus, type KycStatusResponse } from '@/lib/api/kyc';
@@ -66,7 +66,8 @@ export default function NinVerificationScreen() {
   const duplicate = isDuplicateIdentity(decision) || decision?.isFraudFlagged === true;
   const retryBlocked = verificationRetryBlocked(decision);
   // The provider record is authoritative; a stale account flag cannot override it.
-  const isVerified = !duplicate && record?.status === 'approved' && record.isVerified === true;
+  const mismatch = isNameMismatch(decision);
+  const isVerified = !mismatch && !duplicate && record?.status === 'approved' && record.isVerified === true;
   const rejectionReasons = record?.rejectionReasons ?? [];
   const isRejected = record?.status === 'rejected';
   const isPending = !duplicate && record?.status === 'under_review';
@@ -200,7 +201,7 @@ export default function NinVerificationScreen() {
             </Text>
             {resultPhase === 'processing' && <Pressable style={styles.btnSecondary} onPress={refresh}><Text style={styles.btnSecondaryText}>Refresh status</Text></Pressable>}
           </View>
-        ) : duplicate ? (
+        ) : duplicate || (mismatch && retryBlocked) ? (
           <View style={styles.formContainer}>
             <Text accessibilityRole="alert" style={styles.errorText}>{verificationMessage(decision)}</Text>
             <SupportContactButton issue={{ action: 'verification', explanation: verificationMessage(decision) }} />

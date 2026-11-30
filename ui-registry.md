@@ -671,3 +671,8 @@ Task cards truncate the written location to one line with a trailing ellipsis in
 Never display coordinate-only locations or map prompts. Show Address unavailable until the owner adds a written address, and provide an Update address action on the owner's editable open task. Remote tasks retain the Remote label. Treat legacy coordinate strings as absent in profile and task edit forms without silently rewriting stored records.
 
 Posting offers an unchecked Save this as my profile address checkbox only when the profile lacks a written address. Keep this next to the free-form task address in the existing muted helper/purple accent style. After a successful task post, recheck the profile and save only when the user opted in and the profile is still missing an address. A failed optional profile save must not report task creation as failed or post a duplicate task. No geocoding or inferred address is used.
+
+
+### Backend identity corrections and KYC name mismatch - 2026-11-30
+
+Tasker profile first name, last name and date of birth are read-only, with a Contact support action explaining that they must match government ID. Customer names and Tasker phone, photo, bio, address and services remain editable. Display the public backend name-mismatch explanation with Contact support and Refresh status, with no capture retry until the server allows resubmission. Never show the ID holder's name on consumer screens. QoreID prefill uses the actual TaskHub first/last fields and never substitutes an invented surname.

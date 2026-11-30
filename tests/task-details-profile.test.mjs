@@ -76,7 +76,7 @@ test('task shares use public links and actual budget/deadline without IDs in the
 test('tasker profile editing prefills first/last names and saves other details without changing identity', async () => {
   const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
   const calls = [], alerts = [];
-  const user = { _id: 'tasker', firstName: 'Ada', lastName: 'Okoro', emailAddress: 'ada@example.invalid', address: '4.8,6.9', bio: 'Old bio' };
+  const user = { _id: 'tasker', firstName: 'Ada', lastName: 'Okoro', emailAddress: 'ada@example.invalid', address: '4.8,6.9', dateOfBirth: '1998-04-21T00:00:00.000Z', bio: 'Old bio' };
   const mocks = {
     '@tanstack/react-query': require('@tanstack/react-query'),
     'react-native': { View: 'View', Text: 'Text', TextInput: 'TextInput', Pressable: 'Pressable', ScrollView: 'ScrollView', KeyboardAvoidingView: 'View', Platform: { OS: 'ios' }, StyleSheet: { create: x => x }, Alert: { alert: (...args) => alerts.push(args) } },
@@ -93,6 +93,8 @@ test('tasker profile editing prefills first/last names and saves other details w
   assert.equal(tree.root.findByProps({ accessibilityLabel: 'First name' }).props.value, 'Ada');
   assert.equal(tree.root.findByProps({ accessibilityLabel: 'Last name' }).props.value, 'Okoro');
   assert.equal(tree.root.findByProps({ accessibilityLabel: 'First name' }).props.editable, false);
+  assert.equal(tree.root.findByProps({ accessibilityLabel: 'Date of birth' }).props.value, '1998-04-21');
+  assert.equal(tree.root.findByProps({ accessibilityLabel: 'Date of birth' }).props.editable, false);
   await act(async () => tree.root.findByProps({ placeholder: 'Tell others a bit about yourself...' }).props.onChangeText('Updated real biography'));
   const save = tree.root.findAllByType('Pressable').find(node => node.findAllByType('Text').some(t => t.children.join('') === 'Save'));
   await act(async () => save.props.onPress()); await act(async () => new Promise(resolve => setTimeout(resolve, 15)));

@@ -42,7 +42,7 @@ export function pollVerificationResult<T extends VerificationResult>({
       if (Date.now() >= expiresAt) { settle(null); return; }
       onStatus(status);
       if (stopped) return;
-      if (['approved', 'rejected', 'under_review'].includes(status.status)) {
+      if (status.isNameMismatch || status.decisionCode === 'name_mismatch' || status.isDuplicate || status.decisionCode === 'duplicate_identity' || status.isFraudFlagged || ['approved', 'rejected', 'under_review'].includes(status.status)) {
         settle(status);
       } else {
         next = setTimeout(() => { void check(); }, VERIFICATION_RESULT_INTERVAL_MS);

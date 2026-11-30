@@ -15,6 +15,7 @@ type IdentityStatus = {
   isVerified?: boolean;
   decisionCode?: string;
   isDuplicate?: boolean;
+  isNameMismatch?: boolean;
   isFraudFlagged?: boolean;
 };
 
@@ -29,7 +30,7 @@ export function getTaskerProfileProgress(profile: unknown, verification?: Identi
   const serverIdentity = supplied?.identityVerified ?? (user.verifyIdentity === true || user.isKYCVerified === true);
   const identityVerified = verification
     ? verification.status === 'approved' && verification.isVerified === true
-      && verification.decisionCode !== 'duplicate_identity' && !verification.isDuplicate && !verification.isFraudFlagged
+      && verification.decisionCode !== 'name_mismatch' && !verification.isNameMismatch && verification.decisionCode !== 'duplicate_identity' && !verification.isDuplicate && !verification.isFraudFlagged
     : serverIdentity;
   const factors: TaskerCompletionFactors = {
     profilePhoto: supplied?.profilePhoto ?? (typeof user.profilePicture === 'string' && !!user.profilePicture.trim()),
