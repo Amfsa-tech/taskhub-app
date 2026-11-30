@@ -662,3 +662,12 @@ Task details use a pale purple #F3EEFF sharing card with 20px corners, an 18px G
 Coordinate-only tasks show View task location on map with an accessible map action. Written locations take precedence and remote categories retain the Remote label. Show the saved description without a sample fallback. Creation and changed descriptions require at least 20 trimmed characters and reject the legacy assignment example; unchanged historical descriptions remain intact.
 
 Profile forms use separate First name and Last name fields, derive display names by joining them, and fall back to splitting a legacy full name. Hydrate untouched fields from the profile without overwriting edits. Tasker identity fields remain read-only with a support action, matching backend verification rules; saving unrelated fields never submits changed identity data.
+
+
+### Written task addresses and compact location labels - 2026-11-30
+
+Task cards truncate the written location to one line with a trailing ellipsis inside a shrinking metadata slot. Keep the pin, date and action within the card; full written addresses remain available in task details and to assistive technology. Web location labels also expose the full text as a title.
+
+Never display coordinate-only locations or map prompts. Show Address unavailable until the owner adds a written address, and provide an Update address action on the owner's editable open task. Remote tasks retain the Remote label. Treat legacy coordinate strings as absent in profile and task edit forms without silently rewriting stored records.
+
+Posting offers an unchecked Save this as my profile address checkbox only when the profile lacks a written address. Keep this next to the free-form task address in the existing muted helper/purple accent style. After a successful task post, recheck the profile and save only when the user opted in and the profile is still missing an address. A failed optional profile save must not report task creation as failed or post a duplicate task. No geocoding or inferred address is used.

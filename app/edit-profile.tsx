@@ -1,3 +1,4 @@
+import { writtenAddress } from '@/lib/task-address';
 import { useMutation } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -67,7 +68,7 @@ export default function EditProfileScreen() {
   const edit = (field: string, setter: (value: string) => void) => (value: string) => { dirty.current.add(field); setter(value); };
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber ?? '');
   const [bio, setBio] = useState(typeof user?.bio === 'string' ? user.bio : '');
-  const [address, setAddress] = useState(typeof user?.address === 'string' ? user.address : '');
+  const [address, setAddress] = useState(writtenAddress(user?.address));
   const [city, setCity] = useState(typeof user?.city === 'string' ? user.city : '');
   const [residentState, setResidentState] = useState(typeof user?.residentState === 'string' ? user.residentState : '');
   const [photo, setPhoto] = useState<PickedImage | null>(null);
@@ -77,7 +78,7 @@ export default function EditProfileScreen() {
     for (const [field, value, setter] of [
       ['firstName', nextNames.firstName, setFirstName], ['lastName', nextNames.lastName, setLastName],
       ['email', user.emailAddress || '', setEmail], ['phoneNumber', user.phoneNumber || '', setPhoneNumber],
-      ['bio', user.bio || '', setBio], ['address', user.address || '', setAddress],
+      ['bio', user.bio || '', setBio], ['address', writtenAddress(user.address), setAddress],
       ['city', user.city || '', setCity], ['residentState', user.residentState || '', setResidentState],
     ] as [string, string, (value: string) => void][]) if (!dirty.current.has(field)) setter(value);
   }, [user]);
@@ -108,7 +109,7 @@ export default function EditProfileScreen() {
       if (accountType !== 'tasker' && nextName !== names.fullName) payload.fullName = nextName;
       if (nextPhone !== (user?.phoneNumber ?? '')) payload.phoneNumber = nextPhone;
       if (nextBio !== (typeof user?.bio === 'string' ? user.bio : '')) payload.bio = nextBio;
-      if (nextAddress !== (typeof user?.address === 'string' ? user.address : '')) {
+      if (nextAddress !== writtenAddress(user?.address)) {
         payload.address = nextAddress;
       }
       if (city.trim() !== (typeof user?.city === 'string' ? user.city : '')) payload.city = city.trim();
@@ -140,6 +141,10 @@ export default function EditProfileScreen() {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       Alert.alert('Email required', 'Enter a valid email address.');
+      return;
+    }
+    if (address.trim() && !writtenAddress(address)) {
+      Alert.alert('Written address needed', 'Enter an address instead of coordinates.');
       return;
     }
     if (bio.length > BIO_MAX) {

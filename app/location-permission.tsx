@@ -1,3 +1,4 @@
+import { writtenAddress } from '@/lib/task-address';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -15,13 +16,13 @@ export default function LocationPermissionScreen() {
   const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
   const { user, refreshProfile } = useAuth();
   const { setSelectedLocation } = useLocation();
-  const [address, setAddress] = useState(typeof user?.address === 'string' ? user.address : '');
+  const [address, setAddress] = useState(writtenAddress(user?.address));
   const [city, setCity] = useState(typeof user?.city === 'string' ? user.city : '');
   const [state, setState] = useState(typeof user?.residentState === 'string' ? user.residentState : '');
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!address.trim() || !city.trim() || !state.trim()) {
+    if (!writtenAddress(address) || !city.trim() || !state.trim()) {
       Alert.alert('Location needed', 'Enter your address, city and state to continue.');
       return;
     }

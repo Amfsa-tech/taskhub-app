@@ -1,5 +1,5 @@
+import { taskPosterId } from '@/lib/task-content';
 import { TaskExtras } from '@/components/taskhub/task-extras';
-import { taskMapUrl } from '@/lib/task-presentation';
 import { confirmHireInData } from '@/lib/task-lifecycle';
 import { UrgentBadge } from '@/components/taskhub/urgent-badge';
 import { canReopenTask, taskIsAvailable, canSelectOffer, biddingNotice, taskDeadlineLabel } from '@/lib/task-deadline';
@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Dimensions,
   KeyboardAvoidingView,
   Modal,
@@ -301,8 +300,6 @@ export default function TaskDetailsScreen() {
   const { id, tab: initialTab } = useLocalSearchParams<{ id?: string; tab?: string }>();
   const taskQ = useTask(id);
   const task = taskQ.data?.task;
-  const mapUrl = task ? taskMapUrl(task) : null;
-  const openTaskMap = () => { if (mapUrl) void Linking.openURL(mapUrl).catch(() => Alert.alert('Could not open map', 'Please try again.')); };
 
   const { accountType, user } = useAuth();
   const isTasker = accountType === 'tasker';
@@ -656,7 +653,7 @@ export default function TaskDetailsScreen() {
           <View style={styles.taskerMetaRow}>
             <View style={styles.taskerMetaItem}>
               <MapPin width={14} height={14} color="#5a5a70" />
-              <Text accessibilityRole={mapUrl ? 'link' : undefined} onPress={mapUrl ? openTaskMap : undefined} style={[styles.taskerMetaText, mapUrl && { color: COLORS.brand, textDecorationLine: 'underline', paddingVertical: 12 }]}>{locationLabel(task)}</Text>
+              <Text style={styles.taskerMetaText}>{locationLabel(task)}</Text>
             </View>
             <View style={styles.taskerMetaItem}>
               <Clock width={14} height={14} color="#5a5a70" />
@@ -715,7 +712,7 @@ export default function TaskDetailsScreen() {
                 <View style={styles.yourBidCardMetaRow}>
                   <View style={styles.yourBidCardMetaItem}>
                     <MapPin width={12} height={12} color="#5a5a70" />
-                    <Text accessibilityRole={mapUrl ? 'link' : undefined} onPress={mapUrl ? openTaskMap : undefined} style={[styles.yourBidCardMetaText, mapUrl && { color: COLORS.brand, textDecorationLine: 'underline', paddingVertical: 12 }]}>{locationLabel(task)}</Text>
+                    <Text style={styles.yourBidCardMetaText}>{locationLabel(task)}</Text>
                   </View>
                   <View style={styles.yourBidCardMetaItem}>
                     <Clock width={12} height={12} color="#5a5a70" />
@@ -1195,6 +1192,7 @@ export default function TaskDetailsScreen() {
         </View>
       ) : (
         <>
+          {taskPosterId(task) === user?._id && taskIsAvailable(task) && locationLabel(task) === 'Address unavailable' && <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/edit-task', params: { id: task._id } })} style={{ marginHorizontal: 20, padding: 14, borderRadius: 12, backgroundColor: '#f3eeff' }}><Text style={{ color: COLORS.brand }}>Add a written task address so taskers know where to go. Tap to update.</Text></Pressable>}
           {/* Header (fixed above the swipeable pages) */}
           <View style={styles.header}>
             <View style={[styles.badge, styles.statusBadge, { backgroundColor: statusColor.bg }]}>
@@ -1209,7 +1207,7 @@ export default function TaskDetailsScreen() {
             <View style={styles.meta}>
               <View style={styles.metaItem}>
                 <MapPin width={16} height={16} />
-                <Text accessibilityRole={mapUrl ? 'link' : undefined} onPress={mapUrl ? openTaskMap : undefined} style={[styles.metaText, mapUrl && { color: COLORS.brand, textDecorationLine: 'underline', paddingVertical: 12 }]}>{locationLabel(task)}</Text>
+                <Text style={styles.metaText}>{locationLabel(task)}</Text>
               </View>
               <View style={styles.metaItem}>
                 <Clock width={16} height={16} />

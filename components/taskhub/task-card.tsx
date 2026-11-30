@@ -105,13 +105,13 @@ export function TaskCard({ task, onPress }: { task: Task; onPress?: () => void }
       {/* Location + date + chevron */}
       <View style={styles.row}>
         <View style={styles.meta}>
-          <View style={styles.metaItem}>
+          <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
             <MapPin width={16} height={16} />
-            <Text style={styles.metaText}>{task.location}</Text>
+            <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{task.location}</Text>
           </View>
-          <View style={styles.metaItem}>
+          <View style={[styles.metaItem, { maxWidth: '60%' }]}>
             <Clock width={16} height={16} />
-            <Text style={styles.metaText}>{task.date}</Text>
+            <Text style={styles.metaText} numberOfLines={1} ellipsizeMode="tail">{task.date}</Text>
           </View>
         </View>
         <CaretRight width={8} height={16} />
@@ -140,13 +140,13 @@ export function InProgressTaskCard({ task, onPress }: { task: InProgressTask; on
 
       <View style={styles.row}>
         <View style={styles.meta}>
-          <View style={styles.metaItem}>
+          <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
             <MapPin width={16} height={16} />
-            <Text style={styles.metaText}>{task.location}</Text>
+            <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{task.location}</Text>
           </View>
-          <View style={styles.metaItem}>
+          <View style={[styles.metaItem, { maxWidth: '60%' }]}>
             <Clock width={16} height={16} />
-            <Text style={styles.metaText}>{task.date}</Text>
+            <Text style={styles.metaText} numberOfLines={1} ellipsizeMode="tail">{task.date}</Text>
           </View>
         </View>
         <View style={styles.trackAction}>
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flexWrap: 'wrap',
+    minWidth: 0,
     flex: 1,
   },
   metaItem: {

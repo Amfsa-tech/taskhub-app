@@ -30,15 +30,11 @@ test('profile names prefer actual first/last fields and consistently support leg
   assert.deepEqual(profileNameParts({ fullName: 'Ada' }), { firstName: 'Ada', lastName: '', fullName: 'Ada' });
 });
 
-test('coordinate-only tasks have a real map action and remote tasks remain remote', () => {
-  const { taskLocationLabel, taskMapUrl } = load('lib/task-presentation.ts');
-  const task = { location: { latitude: 4.8978331, longitude: 6.906685 }, mainCategory: { name: 'local-services' } };
-  assert.equal(taskLocationLabel(task), 'View task location on map');
-  assert.match(taskMapUrl(task), /4\.8978331,6\.906685$/);
-  assert.equal(taskLocationLabel({ ...task, location: { ...task.location, address: 'Customer supplied address' } }), 'Customer supplied address');
+test('coordinate-only tasks never expose coordinates or map prompts; written and remote locations remain intact', () => {
+  const { taskLocationLabel } = load('lib/task-presentation.ts');
+  for (const location of [{ latitude: 4.8978331, longitude: 6.906685 }, '4.8978331, 6.906685', { address: '4.8978331, 6.906685' }]) assert.equal(taskLocationLabel({ location }), 'Address unavailable');
+  assert.equal(taskLocationLabel({ location: { address: 'Customer supplied address' } }), 'Customer supplied address');
   assert.equal(taskLocationLabel({ mainCategory: { name: 'digital-remote' } }), 'Remote');
-  assert.equal(taskMapUrl({ location: { latitude: 0, longitude: 0 } })?.includes('0,0'), true);
-  assert.equal(taskMapUrl({ location: { latitude: 100, longitude: 0 } }), null);
 });
 
 test('new task descriptions reject blanks and the old example without replacing historical content', async () => {
@@ -80,7 +76,7 @@ test('task shares use public links and actual budget/deadline without IDs in the
 test('tasker profile editing prefills first/last names and saves other details without changing identity', async () => {
   const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
   const calls = [], alerts = [];
-  const user = { _id: 'tasker', firstName: 'Ada', lastName: 'Okoro', emailAddress: 'ada@example.invalid', bio: 'Old bio' };
+  const user = { _id: 'tasker', firstName: 'Ada', lastName: 'Okoro', emailAddress: 'ada@example.invalid', address: '4.8,6.9', bio: 'Old bio' };
   const mocks = {
     '@tanstack/react-query': require('@tanstack/react-query'),
     'react-native': { View: 'View', Text: 'Text', TextInput: 'TextInput', Pressable: 'Pressable', ScrollView: 'ScrollView', KeyboardAvoidingView: 'View', Platform: { OS: 'ios' }, StyleSheet: { create: x => x }, Alert: { alert: (...args) => alerts.push(args) } },
@@ -126,4 +122,27 @@ test('task sharing copies its public link and opens only another real client tas
   assert.deepEqual(navigated, [{ pathname: '/task-details', params: { id: 'other' } }]);
   assert.equal(tree.root.findAllByType('Text').some(t => t.children.join('') === 'Print documents'), false);
   await act(async () => tree.unmount());
+});
+
+test('posting succeeds once even when the optional profile address save fails', async () => {
+  const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
+  const alerts = [], routes = [], posts = [], writes = [];
+  const draft = { title: 'Collect documents', description: 'Please collect the signed documents from reception.', budget: '1000', mainCategory: { _id: 'local', name: 'local-services' }, subCategories: [{ _id: 'service', displayName: 'Collection' }], location: '15 Main Road', saveAddressToProfile: true, tags: [], images: [] };
+  const mocks = {
+    'react-native': { View: 'View', Text: 'Text', ScrollView: 'ScrollView', StyleSheet: { create: value => value }, Alert: { alert: (...args) => alerts.push(args) } },
+    'expo-router': { useRouter: () => ({ replace: value => routes.push(value) }) }, 'expo-status-bar': { StatusBar: 'StatusBar' },
+    '@/components/taskhub/primary-button': { PrimaryButton: 'PrimaryButton' }, '@/components/taskhub/steps-header': { StepsHeader: 'StepsHeader' },
+    '@/context/PostTaskContext': { usePostTask: () => ({ draft, reset() {} }) },
+    '@/lib/auth/auth-context': { useAuth: () => ({ user: { _id: 'poster', address: '4.8,6.9' }, accountType: 'user' }) },
+    '@/lib/auth/auth-api': { getProfile: async () => ({ user: { _id: 'poster' } }), updateProfile: async body => { writes.push(body); throw new Error('offline'); } },
+    '@/lib/api/tasks': { createTask: async body => { posts.push(body); return { task: { _id: 'created' } }; }, formatNaira: String },
+  };
+  const Screen = load('app/post-review.tsx', mocks).default;
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity } } }); let tree;
+  await act(async () => { tree = create(React.createElement(QueryClientProvider, { client }, React.createElement(Screen))); });
+  await act(async () => tree.root.findByType('PrimaryButton').props.onPress());
+  await act(async () => new Promise(resolve => setTimeout(resolve, 15)));
+  assert.equal(posts.length, 1); assert.deepEqual(writes, [{ address: '15 Main Road' }]);
+  assert.deepEqual(routes, ['/post-success']); assert.equal(alerts[0][0], 'Task posted');
+  await act(async () => tree.unmount()); client.clear();
 });

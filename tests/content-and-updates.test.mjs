@@ -32,7 +32,7 @@ test('task cards use saved service, complete address and exact posted date witho
  const p=load('lib/task-presentation.ts');
  const task={mainCategory:{displayName:'Campus Tasks'},subCategory:{displayName:'Printing'},location:{address:'Main gate',city:'Ibadan',state:'Oyo'}};
  assert.equal(p.taskCategoryLabel(task),'Printing'); assert.equal(p.taskLocationLabel(task),'Main gate, Ibadan, Oyo');
- assert.equal(p.taskLocationLabel({mainCategory:{name:'local_services'}}),'Location not provided');
+ assert.equal(p.taskLocationLabel({mainCategory:{name:'local_services'}}),'Address unavailable');
  assert.equal(p.taskLocationLabel({mainCategory:{name:'digital_remote'}}),'Remote');
  assert.equal(p.taskCategoryLabel({mainCategory:'012345678901234567890123'}),'Category not provided');
  assert.match(p.taskPostedDate('2026-08-21T12:00:00Z'),/21 Aug 2026/);

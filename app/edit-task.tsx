@@ -1,3 +1,4 @@
+import { writtenAddress } from '@/lib/task-address';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -59,7 +60,7 @@ export default function EditTaskScreen() {
   // background refetches.
   useEffect(() => {
     if (task && !seeded) {
-      setAddress(typeof task.location === 'string' ? task.location : [task.location?.address, task.location?.city, task.location?.state].filter(Boolean).join(', '));
+      setAddress(typeof task.location === 'string' ? writtenAddress(task.location) : [task.location?.address, task.location?.city, task.location?.state].map(writtenAddress).filter(Boolean).join(', '));
       setTitle(task.title);
       setDescription(task.description);
       setBudget(String(task.budget));
@@ -92,6 +93,7 @@ export default function EditTaskScreen() {
     title.trim().length >= 5 &&
     description.trim().length >= 20 &&
     Number(budget) > 0 &&
+    (!address.trim() || !!writtenAddress(address)) &&
     !saveMutation.isPending;
 
   if (taskQ.isLoading) {

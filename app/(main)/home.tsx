@@ -1,3 +1,4 @@
+import { writtenAddress } from '@/lib/task-address';
 import { taskCategoryLabel, taskPostedDate } from '@/lib/task-presentation';
 import { categoryShortcut } from '@/lib/category-shortcuts';
 import { invitationNeedsResponse, uniqueTaskerOffers, activeWorkStatuses } from '@/lib/task-lifecycle';
@@ -226,7 +227,7 @@ export default function HomeScreen() {
             >
               <MapPin width={18} height={18} />
               <Text style={styles.locationText} numberOfLines={1}>
-                {[user?.city, user?.residentState].filter((value): value is string => typeof value === 'string' && Boolean(value)).join(', ') || 'Set your location'}
+                {[user?.city, user?.residentState].map(writtenAddress).filter(Boolean).join(', ') || writtenAddress(user?.address) || 'Set your location'}
               </Text>
               <CaretDown width={12} height={18} />
             </Pressable>
@@ -981,15 +982,15 @@ function TaskerHomeView({ refreshing, onRefresh, insets, router }: TaskerHomeVie
                 )}
               </View>
               <View style={styles.taskerJobCardMeta}>
-                <View style={styles.taskerJobMetaItem}>
+                <View style={[styles.taskerJobMetaItem, { flex: 1, minWidth: 0 }]}>
                   <MapPin width={14} height={14} color={COLORS.textSecondary} />
-                  <Text style={styles.taskerJobMetaText} numberOfLines={1}>
+                  <Text style={[styles.taskerJobMetaText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">
                     {locationLabel(task)}
                   </Text>
                 </View>
-                <View style={styles.taskerJobMetaItem}>
+                <View style={[styles.taskerJobMetaItem, { flexShrink: 1, maxWidth: '60%' }]}>
                   <Clock width={14} height={14} color={COLORS.textSecondary} />
-                  <Text style={styles.taskerJobMetaText}>{taskPostedDate(task.createdAt)}</Text>
+                  <Text style={[styles.taskerJobMetaText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{taskPostedDate(task.createdAt)}</Text>
                 </View>
               </View>
             </Pressable>
@@ -1019,9 +1020,9 @@ function TaskerHomeView({ refreshing, onRefresh, insets, router }: TaskerHomeVie
                 <Text style={styles.taskerJobCardPrice}>{formatNaira(task.budget)}</Text>
               </View>
               <View style={styles.taskerJobCardMeta}>
-                <View style={styles.taskerJobMetaItem}>
+                <View style={[styles.taskerJobMetaItem, { flex: 1, minWidth: 0 }]}>
                   <MapPin width={14} height={14} color={COLORS.textSecondary} />
-                  <Text style={styles.taskerJobMetaText} numberOfLines={1}>
+                  <Text style={[styles.taskerJobMetaText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">
                     {locationLabel(task)}
                   </Text>
                 </View>

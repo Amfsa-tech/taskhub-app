@@ -41,7 +41,7 @@ export function TaskExtras({ task }: { task: Task }) {
     {!!clientId && <View style={styles.more}>
       <Text style={styles.title}>More tasks by this client</Text>
       {more.isLoading ? <ActivityIndicator accessibilityLabel="Loading client tasks" color="#6c3bff" /> : more.isError ? <Pressable accessibilityRole="button" onPress={() => more.refetch()}><Text style={styles.actionText}>Could not load tasks. Tap to retry.</Text></Pressable> : others.length ? others.map(other => <Pressable key={other._id} accessibilityRole="button" onPress={() => router.push({ pathname: '/task-details', params: { id: other._id } })} style={styles.task}>
-        <Text style={styles.taskTitle}>{other.title}</Text><Text style={styles.copy}>{taskLocationLabel(other)}</Text>
+        <Text style={styles.taskTitle}>{other.title}</Text><Text style={styles.copy} numberOfLines={1} ellipsizeMode="tail">{taskLocationLabel(other)}</Text>
         <Text style={styles.actionText}>{formatNaira(other.budget)}  ›</Text>
       </Pressable>) : <Text style={styles.copy}>No other open tasks from this client right now.</Text>}
     </View>}

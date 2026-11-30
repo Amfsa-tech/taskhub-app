@@ -1,3 +1,4 @@
+import { writtenAddress } from '@/lib/task-address';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -46,9 +47,9 @@ export default function PostDetailsScreen() {
   useEffect(() => {
     if (addressPrefilled || !user) return;
     setAddressPrefilled(true);
-    if (draft.location) return;
+    if (draft.location || !writtenAddress(user.address)) return;
     patch({
-      location: [user.address, user.city, user.residentState].filter((value) => typeof value === 'string' && value.trim()).join(', '),
+      location: [writtenAddress(user.address), writtenAddress(user.city), writtenAddress(user.residentState)].filter(Boolean).join(', '),
     });
   }, [addressPrefilled, draft.location, patch, user]);
   const [showImages, setShowImages] = useState(draft.images.length > 0);
@@ -66,7 +67,7 @@ export default function PostDetailsScreen() {
     draft.title.trim().length >= 5 &&
     draft.description.trim().length >= 20 &&
     validBudget &&
-    (isRemoteTask || Boolean(draft.location.trim())) &&
+    (isRemoteTask || Boolean(writtenAddress(draft.location))) &&
     (!isCampus || draft.university !== null);
 
   const addTag = () => {
@@ -200,6 +201,8 @@ export default function PostDetailsScreen() {
                 />
               </View>
               <Text style={styles.helper}>Include a city or state if you choose.</Text>
+              {!writtenAddress(user?.address) && <Pressable accessibilityRole="checkbox" accessibilityLabel="Save this as my profile address" accessibilityState={{ checked: !!draft.saveAddressToProfile }} onPress={() => patch({ saveAddressToProfile: !draft.saveAddressToProfile })} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48 }}><Ionicons name={draft.saveAddressToProfile ? 'checkbox' : 'square-outline'} size={22} color={COLORS.brand} /><Text style={[styles.helper, { flex: 1 }]}>Save this as my profile address</Text></Pressable>}
+
             </View>
 
             {isCampus ? (

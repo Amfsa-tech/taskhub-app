@@ -18,6 +18,7 @@ export interface PostTaskDraft {
   tags: string[];
   biddingDeadline: string; // YYYY-MM-DD in Nigeria, or empty for no cutoff
   location: string;
+  saveAddressToProfile: boolean;
   university: { id: string; name: string } | null;
   images: PickedImage[];
 }
@@ -32,6 +33,7 @@ const EMPTY: PostTaskDraft = {
   tags: [],
   biddingDeadline: '',
   location: '',
+  saveAddressToProfile: false,
   university: null,
   images: [],
 };
@@ -54,7 +56,7 @@ export function PostTaskProvider({ children }: { children: ReactNode }) {
       d.mainCategory?._id === category._id
         ? { ...d, mainCategory: category }
         : // Switching main category drops dependent fields that no longer apply.
-          { ...d, mainCategory: category, subCategories: [], university: null },
+          { ...d, mainCategory: category, subCategories: [], university: null, saveAddressToProfile: false },
     );
   }, []);
 

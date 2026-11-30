@@ -1,3 +1,5 @@
+import { saveTaskAddressIfMissing, writtenAddress } from '@/lib/task-address';
+import { getProfile, updateProfile } from '@/lib/auth/auth-api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -20,7 +22,7 @@ export default function PostReviewScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { draft, reset } = usePostTask();
-  const { user, accountType } = useAuth();
+  const { user, accountType, refreshProfile } = useAuth();
 
   const budgetNum = Number(draft.budget.replace(/[^\d.]/g, ''));
   const serviceValue =
@@ -43,8 +45,8 @@ export default function PostReviewScreen() {
   ];
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createTask(
+    mutationFn: async () => {
+      const result = await createTask(
         {
           title: draft.title.trim(),
           description: draft.description.trim(),
@@ -60,11 +62,17 @@ export default function PostReviewScreen() {
           ...(draft.university ? { university: draft.university.id } : {}),
         },
         draft.images,
-      ),
-    onSuccess: () => {
+      );
+      const addressResult = await saveTaskAddressIfMissing(!!draft.saveAddressToProfile && !writtenAddress(user?.address), draft.location,
+        async () => { const latest = (await getProfile(accountType!)).user; if (latest._id !== user?._id) throw new Error('Account changed'); return { address: 'address' in latest ? latest.address : undefined }; }, address => updateProfile({ address }));
+      return { ...result, addressResult };
+    },
+    onSuccess: async (result) => {
+      if (result.addressResult === 'saved') await refreshProfile().catch(() => null);
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       router.replace('/post-success');
       reset();
+      if (result.addressResult === 'failed') Alert.alert('Task posted', 'Your task is live, but we could not save the address to your profile. You can update it from Edit Profile.');
     },
     onError: (err) =>
       Alert.alert(
@@ -87,7 +95,7 @@ export default function PostReviewScreen() {
       return;
     }
     if (!/digital|remote/i.test(draft.mainCategory?.name ?? '') &&
-      !draft.location.trim()) {
+      !writtenAddress(draft.location)) {
       Alert.alert('Missing location', 'Enter the task address.');
       return;
     }

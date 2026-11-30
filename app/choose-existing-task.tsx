@@ -119,13 +119,13 @@ export default function ChooseExistingTaskScreen() {
                 <Text style={styles.title}>{task.title}</Text>
 
                 <View style={styles.metaRow}>
-                  <View style={styles.metaItem}>
+                  <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
                     <MapPin width={16} height={16} />
-                    <Text style={styles.metaText}>{task.location}</Text>
+                    <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{task.location}</Text>
                   </View>
-                  <View style={styles.metaItem}>
+                  <View style={[styles.metaItem, { maxWidth: '60%', flexShrink: 1 }]}>
                     <Clock width={16} height={16} />
-                    <Text style={styles.metaText}>{task.date}</Text>
+                    <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{task.date}</Text>
                   </View>
                 </View>
               </Pressable>
@@ -230,6 +230,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   metaRow: {
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
