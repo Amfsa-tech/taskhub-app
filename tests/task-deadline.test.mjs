@@ -110,7 +110,7 @@ test('server-open tasks retain the choice window without accepting new bids', as
 test('create, edit and reopen send calendar dates without a timezone shift',async()=>{
   const {state,tasks}=harness();
   const chosen='2026-12-10';
-  await tasks.createTask({title:'Task',deadline:chosen});
+  await tasks.createTask({title:'Task',description:'Please complete the requested task as described.',deadline:chosen});
   let body=state.calls.at(-1).body;
   assert.equal((typeof body==='string'?JSON.parse(body):body).deadline,chosen);
   await tasks.updateTask('task-1',{deadline:chosen});

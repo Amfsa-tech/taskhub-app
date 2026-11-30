@@ -1,4 +1,5 @@
 import { taskCategoryLabel, taskLocationLabel } from '@/lib/task-presentation';
+import { requireTaskDescription, taskPosterId } from '@/lib/task-content';
 import { isUrgent } from '@/lib/task-urgency';
 import { canReopenTask, taskDeadlineDate, requireAvailableTask, taskIsAvailable, withTaskDeadline, biddingNotice, taskDeadlineLabel } from '@/lib/task-deadline';
 // Tasks API bindings + view mappers for the TaskHub backend.
@@ -202,8 +203,22 @@ export async function getTasks(params: TaskListParams = {}, signal?: AbortSignal
 
 /** Single task by id. Public, but returns bids when the caller owns the task. */
 export async function getTaskById(id: string, signal?: AbortSignal) {
-  const result = await api.get<{ status: string; task: Task }>(`/api/tasks/${id}`, { signal });
-  return { ...result, task: withTaskDeadline(result.task) };
+  const result = await api.get<{ status: string; task?: Task; data?: { task?: Task } }>(`/api/tasks/${id}`, { signal });
+  const task = result.task || result.data?.task;
+  if (!task || task._id !== id) throw new Error('Could not load the requested task. Please retry.');
+  return { ...result, task: withTaskDeadline(task) };
+}
+
+/** Scan the public, paginated open list; the backend has no public poster filter. */
+export async function getClientOpenTasks(clientId: string, signal?: AbortSignal) {
+  const found = new Map<string, Task>();
+  let pages = 1;
+  for (let page = 1; page <= pages && found.size < 4; page++) {
+    const result = await getTasks({ status: 'open', limit: 50, page }, signal);
+    if (page === 1) pages = Math.max(1, Number(result.totalPages) || 1);
+    for (const task of result.tasks) if (taskPosterId(task) === clientId) found.set(task._id, task);
+  }
+  return [...found.values()].slice(0, 4);
 }
 
 export interface UpdateTaskPayload {
@@ -219,7 +234,9 @@ export interface UpdateTaskPayload {
  * collects — category, images, and location changes remain cancel-and-repost.
  */
 export async function updateTask(id: string, payload: UpdateTaskPayload) {
-  requireAvailableTask((await getTaskById(id)).task);
+  const current = (await getTaskById(id)).task;
+  requireAvailableTask(current);
+  if (Object.prototype.hasOwnProperty.call(payload, 'description') && payload.description !== current.description) payload = { ...payload, description: requireTaskDescription(payload.description) };
   return api.put<{ status: string; message: string; task: Task }>(`/api/tasks/${id}`, { ...payload, ...(payload.deadline !== undefined ? { deadline: taskDeadlineDate(payload.deadline) } : {}) });
 }
 
@@ -369,6 +386,7 @@ export interface CreateTaskPayload {
  * Location/university fall back to the poster's profile when omitted.
  */
 export function createTask(payload: CreateTaskPayload, images?: PickedImage[]) {
+  payload = { ...payload, description: requireTaskDescription(payload.description) };
   payload = { ...payload, ...(payload.deadline ? { deadline: taskDeadlineDate(payload.deadline)! } : {}) };
   if (!images || images.length === 0) {
     return api.post<{ status: string; message: string; task: Task }>('/api/tasks', payload);

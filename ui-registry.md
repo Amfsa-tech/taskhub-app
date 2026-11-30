@@ -654,3 +654,11 @@ Calendar actions open a floating calendar overlay on the first tap. On iOS, put 
 ### Bidding choice window - 2026-11-26
 
 Task cards and task details show purple 13px notices for bidding-ended and owner choose-by information, with 19px line height. The Posted tab retains server-open tasks during the 48-hour offer selection window. Tasker Pending retains waiting offers but disables new applications and invitation acceptance after bidding closes. Use a neutral Expired history state for selection-window expiry, distinct from Not selected. Display choice deadlines in Nigeria time. Reuse the existing alert with Close and Reopen task actions for selection expiry, and direct reminders to the Bids tab.
+
+### Task sharing and profile names - 2026-11-30
+
+Task details use a pale purple #F3EEFF sharing card with 20px corners, an 18px Geist semibold heading and two columns of 48px pill actions. WhatsApp is solid #6C3BFF; X, LinkedIn and Copy link use white surfaces with purple borders. Show copy success and recoverable sharing errors. Follow it with up to three real open tasks by the same client in white 16px cards, plus loading, retry and empty states. Use public task links and actual budget/deadline metadata. Never fabricate task records.
+
+Coordinate-only tasks show View task location on map with an accessible map action. Written locations take precedence and remote categories retain the Remote label. Show the saved description without a sample fallback. Creation and changed descriptions require at least 20 trimmed characters and reject the legacy assignment example; unchanged historical descriptions remain intact.
+
+Profile forms use separate First name and Last name fields, derive display names by joining them, and fall back to splitting a legacy full name. Hydrate untouched fields from the profile without overwriting edits. Tasker identity fields remain read-only with a support action, matching backend verification rules; saving unrelated fields never submits changed identity data.

@@ -2,6 +2,7 @@
 
 import { isDuplicateIdentity } from '@/lib/verification-status';
 import { api, apiRequest } from '@/lib/api/client';
+import { profileNameParts } from '@/lib/profile-name';
 import type { PickedImage } from '@/lib/image-picker';
 import type {
   AccountType,
@@ -93,9 +94,10 @@ export function googleCompleteSignup(payload: GoogleCompleteSignupPayload) {
 }
 
 /** Fetch the authenticated profile. Requires a valid bearer token. */
-export function getProfile(type: AccountType) {
+export async function getProfile(type: AccountType) {
   const path = type === 'tasker' ? `${BASE}/tasker` : `${BASE}/user`;
-  return api.get<ProfileResponse>(path, { timeoutMs: 20_000 });
+  const result = await api.get<ProfileResponse>(path, { timeoutMs: 20_000 });
+  return { ...result, user: { ...result.user, ...profileNameParts(result.user) } };
 }
 
 /**

@@ -1,3 +1,5 @@
+import { TaskExtras } from '@/components/taskhub/task-extras';
+import { taskMapUrl } from '@/lib/task-presentation';
 import { confirmHireInData } from '@/lib/task-lifecycle';
 import { UrgentBadge } from '@/components/taskhub/urgent-badge';
 import { canReopenTask, taskIsAvailable, canSelectOffer, biddingNotice, taskDeadlineLabel } from '@/lib/task-deadline';
@@ -9,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Dimensions,
   KeyboardAvoidingView,
   Modal,
@@ -298,6 +301,8 @@ export default function TaskDetailsScreen() {
   const { id, tab: initialTab } = useLocalSearchParams<{ id?: string; tab?: string }>();
   const taskQ = useTask(id);
   const task = taskQ.data?.task;
+  const mapUrl = task ? taskMapUrl(task) : null;
+  const openTaskMap = () => { if (mapUrl) void Linking.openURL(mapUrl).catch(() => Alert.alert('Could not open map', 'Please try again.')); };
 
   const { accountType, user } = useAuth();
   const isTasker = accountType === 'tasker';
@@ -636,7 +641,7 @@ export default function TaskDetailsScreen() {
         <>
         <ScrollView style={styles.flex} contentContainerStyle={styles.taskerScrollContent} showsVerticalScrollIndicator={false}>
           {/* Remote tag */}
-          {!task.location && (
+          {locationLabel(task) === 'Remote' && (
             <View style={styles.taskerRemoteBadge}>
               <MaterialCommunityIcons name="laptop" size={14} color="#0d6639" />
               <Text style={styles.taskerRemoteBadgeText}>Remote</Text>
@@ -651,7 +656,7 @@ export default function TaskDetailsScreen() {
           <View style={styles.taskerMetaRow}>
             <View style={styles.taskerMetaItem}>
               <MapPin width={14} height={14} color="#5a5a70" />
-              <Text style={styles.taskerMetaText}>{locationLabel(task)}</Text>
+              <Text accessibilityRole={mapUrl ? 'link' : undefined} onPress={mapUrl ? openTaskMap : undefined} style={[styles.taskerMetaText, mapUrl && { color: COLORS.brand, textDecorationLine: 'underline', paddingVertical: 12 }]}>{locationLabel(task)}</Text>
             </View>
             <View style={styles.taskerMetaItem}>
               <Clock width={14} height={14} color="#5a5a70" />
@@ -710,7 +715,7 @@ export default function TaskDetailsScreen() {
                 <View style={styles.yourBidCardMetaRow}>
                   <View style={styles.yourBidCardMetaItem}>
                     <MapPin width={12} height={12} color="#5a5a70" />
-                    <Text style={styles.yourBidCardMetaText}>{locationLabel(task)}</Text>
+                    <Text accessibilityRole={mapUrl ? 'link' : undefined} onPress={mapUrl ? openTaskMap : undefined} style={[styles.yourBidCardMetaText, mapUrl && { color: COLORS.brand, textDecorationLine: 'underline', paddingVertical: 12 }]}>{locationLabel(task)}</Text>
                   </View>
                   <View style={styles.yourBidCardMetaItem}>
                     <Clock width={12} height={12} color="#5a5a70" />
@@ -742,6 +747,7 @@ export default function TaskDetailsScreen() {
               </ScrollView>
             </View>
           )}
+          <TaskExtras key={task._id} task={task} />
         </ScrollView>
 
         {/* Bottom Actions for Tasker */}
@@ -1203,7 +1209,7 @@ export default function TaskDetailsScreen() {
             <View style={styles.meta}>
               <View style={styles.metaItem}>
                 <MapPin width={16} height={16} />
-                <Text style={styles.metaText}>{locationLabel(task)}</Text>
+                <Text accessibilityRole={mapUrl ? 'link' : undefined} onPress={mapUrl ? openTaskMap : undefined} style={[styles.metaText, mapUrl && { color: COLORS.brand, textDecorationLine: 'underline', paddingVertical: 12 }]}>{locationLabel(task)}</Text>
               </View>
               <View style={styles.metaItem}>
                 <Clock width={16} height={16} />
@@ -1272,6 +1278,7 @@ export default function TaskDetailsScreen() {
               style={{ width: SCREEN_WIDTH }}
               contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 24 }]}
               showsVerticalScrollIndicator={false}>
+              <View style={styles.taskerDetailCard}><Text style={styles.taskerCardSectionTitle}>Description</Text><Text style={styles.taskerDescriptionText}>{task.description}</Text></View>
               {matchesQ.isLoading ? (
                 <View style={styles.pageState}>
                   <ActivityIndicator color={COLORS.brand} />
@@ -1299,12 +1306,14 @@ export default function TaskDetailsScreen() {
                   />
                 ))
               )}
+              <TaskExtras key={task._id} task={task} />
             </ScrollView>
 
             <ScrollView
               style={{ width: SCREEN_WIDTH }}
               contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 24 }]}
               showsVerticalScrollIndicator={false}>
+              <View style={styles.taskerDetailCard}><Text style={styles.taskerCardSectionTitle}>Description</Text><Text style={styles.taskerDescriptionText}>{task.description}</Text></View>
               {hireRequests.length > 0 ? <Text style={styles.name}>Hire requests ({hireRequests.length})</Text> : null}
               {hireRequests.map((b) => (
                 <BidCard closed={!canSelectOffer(task)} key={b.id} bid={b} onChat={() => openChatMutation.mutate(b.id)}
@@ -1333,6 +1342,7 @@ export default function TaskDetailsScreen() {
                   />
                 ))
               )}
+              <TaskExtras key={task._id} task={task} />
             </ScrollView>
           </ScrollView>
 

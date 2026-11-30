@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -24,6 +24,8 @@ import { updateProfile, updateProfilePicture } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import type { UpdateProfilePayload } from '@/lib/auth/types';
 import { pickImages, type PickedImage } from '@/lib/image-picker';
+import { profileNameParts } from '@/lib/profile-name';
+import { SupportContactButton } from '@/components/taskhub/support-contact';
 
 const COLORS = {
   canvas: '#f9f9fb',
@@ -57,13 +59,28 @@ export default function EditProfileScreen() {
 
   // Seeded from the live profile — never from placeholder copy.
   const [email, setEmail] = useState(user?.emailAddress ?? '');
-  const [fullName, setFullName] = useState(user?.fullName ?? '');
+  const names = profileNameParts(user);
+  const [firstName, setFirstName] = useState(names.firstName);
+  const [lastName, setLastName] = useState(names.lastName);
+  const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
+  const dirty = useRef(new Set<string>());
+  const edit = (field: string, setter: (value: string) => void) => (value: string) => { dirty.current.add(field); setter(value); };
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber ?? '');
   const [bio, setBio] = useState(typeof user?.bio === 'string' ? user.bio : '');
   const [address, setAddress] = useState(typeof user?.address === 'string' ? user.address : '');
   const [city, setCity] = useState(typeof user?.city === 'string' ? user.city : '');
   const [residentState, setResidentState] = useState(typeof user?.residentState === 'string' ? user.residentState : '');
   const [photo, setPhoto] = useState<PickedImage | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    const nextNames = profileNameParts(user);
+    for (const [field, value, setter] of [
+      ['firstName', nextNames.firstName, setFirstName], ['lastName', nextNames.lastName, setLastName],
+      ['email', user.emailAddress || '', setEmail], ['phoneNumber', user.phoneNumber || '', setPhoneNumber],
+      ['bio', user.bio || '', setBio], ['address', user.address || '', setAddress],
+      ['city', user.city || '', setCity], ['residentState', user.residentState || '', setResidentState],
+    ] as [string, string, (value: string) => void][]) if (!dirty.current.has(field)) setter(value);
+  }, [user]);
 
   const choosePhoto = async () => {
     // Square crop; `edit` also makes iOS deliver JPEG rather than HEIC.
@@ -88,7 +105,7 @@ export default function EditProfileScreen() {
 
       const nextEmail = email.trim().toLowerCase();
       if (nextEmail !== user?.emailAddress?.trim().toLowerCase()) payload.emailAddress = nextEmail;
-      if (nextName !== (user?.fullName ?? '')) payload.fullName = nextName;
+      if (accountType !== 'tasker' && nextName !== names.fullName) payload.fullName = nextName;
       if (nextPhone !== (user?.phoneNumber ?? '')) payload.phoneNumber = nextPhone;
       if (nextBio !== (typeof user?.bio === 'string' ? user.bio : '')) payload.bio = nextBio;
       if (nextAddress !== (typeof user?.address === 'string' ? user.address : '')) {
@@ -117,8 +134,8 @@ export default function EditProfileScreen() {
   });
 
   const onSave = () => {
-    if (!fullName.trim()) {
-      Alert.alert('Name required', 'Please enter your full name.');
+    if (accountType !== 'tasker' && !firstName.trim()) {
+      Alert.alert('Name required', 'Please enter your first name.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -183,18 +200,27 @@ export default function EditProfileScreen() {
           {/* Fields */}
           <View style={styles.fields}>
             <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Full name</Text>
+              <Text style={styles.fieldLabel}>First name</Text>
               <View style={styles.input}>
                 <TextInput
                   style={styles.inputText}
-                  value={fullName}
-                  onChangeText={setFullName}
-                  placeholder="Enter your full name"
+                  accessibilityLabel="First name"
+                  value={firstName}
+                  onChangeText={edit('firstName', setFirstName)}
+                  placeholder="Enter your first name"
                   placeholderTextColor={COLORS.placeholder}
                   autoCorrect={false}
-                  editable={!pending}
+                  editable={!pending && accountType !== 'tasker'}
                 />
               </View>
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Last name</Text>
+              <View style={styles.input}><TextInput accessibilityLabel="Last name" style={styles.inputText}
+                value={lastName} onChangeText={edit('lastName', setLastName)} placeholder="Enter your last name"
+                placeholderTextColor={COLORS.placeholder} autoCorrect={false} editable={!pending && accountType !== 'tasker'} /></View>
+              {accountType === 'tasker' && <><Text style={{ color: COLORS.textSecondary, fontSize: 13, lineHeight: 19 }}>Your name must match your ID. Contact support to change it.</Text><SupportContactButton /></>}
             </View>
 
             <View style={styles.field}>
@@ -204,7 +230,7 @@ export default function EditProfileScreen() {
                   accessibilityLabel="Email address"
                   style={styles.inputText}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={edit('email', setEmail) }
                   placeholder="Enter your email address"
                   placeholderTextColor={COLORS.placeholder}
                   keyboardType="email-address"
@@ -221,7 +247,7 @@ export default function EditProfileScreen() {
                 <TextInput
                   style={styles.inputText}
                   value={phoneNumber}
-                  onChangeText={setPhoneNumber}
+                  onChangeText={edit('phoneNumber', setPhoneNumber) }
                   placeholder="+234 800 000 0000"
                   placeholderTextColor={COLORS.placeholder}
                   keyboardType="phone-pad"
@@ -233,15 +259,15 @@ export default function EditProfileScreen() {
 
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Address</Text>
-              <View style={styles.input}><TextInput style={styles.inputText} value={address} onChangeText={setAddress} placeholder="Street, area or landmark" placeholderTextColor={COLORS.placeholder} editable={!pending} /></View>
+              <View style={styles.input}><TextInput style={styles.inputText} value={address} onChangeText={edit('address', setAddress) } placeholder="Street, area or landmark" placeholderTextColor={COLORS.placeholder} editable={!pending} /></View>
             </View>
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>City</Text>
-              <View style={styles.input}><TextInput style={styles.inputText} value={city} onChangeText={setCity} placeholder="Your city" placeholderTextColor={COLORS.placeholder} editable={!pending} /></View>
+              <View style={styles.input}><TextInput style={styles.inputText} value={city} onChangeText={edit('city', setCity) } placeholder="Your city" placeholderTextColor={COLORS.placeholder} editable={!pending} /></View>
             </View>
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>State</Text>
-              <View style={styles.input}><TextInput style={styles.inputText} value={residentState} onChangeText={setResidentState} placeholder="Your state" placeholderTextColor={COLORS.placeholder} editable={!pending} /></View>
+              <View style={styles.input}><TextInput style={styles.inputText} value={residentState} onChangeText={edit('residentState', setResidentState) } placeholder="Your state" placeholderTextColor={COLORS.placeholder} editable={!pending} /></View>
             </View>
 
             {/* Bio */}
@@ -256,7 +282,7 @@ export default function EditProfileScreen() {
                 <TextInput
                   style={[styles.inputText, styles.textAreaInput]}
                   value={bio}
-                  onChangeText={setBio}
+                  onChangeText={edit('bio', setBio) }
                   placeholder="Tell others a bit about yourself..."
                   placeholderTextColor={COLORS.placeholder}
                   maxLength={BIO_MAX}

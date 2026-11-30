@@ -19,6 +19,7 @@ function load(file, mocks) {
     if (name === '@/components/taskhub/tasks-screen') return { __esModule: true, default: load('components/taskhub/tasks-screen.tsx', mocks) };
     if (name === '@/components/taskhub/task-filters') return { TaskFilters: () => null };
     if (name === '@/components/taskhub/urgent-badge') return load('components/taskhub/urgent-badge.tsx', mocks);
+    if (name === '@/components/taskhub/task-extras') return { TaskExtras: () => null };
     if (name === '@/components/taskhub/calendar-overlay') return load('components/taskhub/calendar-overlay.tsx', mocks);
     if (/\.(png|svg)$/.test(name)) return { __esModule: true, default: 'Icon' };
     return require(name);
