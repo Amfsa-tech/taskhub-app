@@ -1,3 +1,4 @@
+import { showTaskActionError } from '@/lib/task-identity-alert';
 import { taskPosterId } from '@/lib/task-content';
 import { TaskExtras } from '@/components/taskhub/task-extras';
 import { confirmHireInData } from '@/lib/task-lifecycle';
@@ -506,7 +507,7 @@ export default function TaskDetailsScreen() {
       setSuccessDialogType('submitted');
       setBidUpdatedVisible(true);
     },
-    onError: (err) => Alert.alert('Could not place bid', errorMessage(err)),
+    onError: (err) => showTaskActionError('Could not place bid', err, () => router.push('/nin-verification')),
   });
 
   const submitBid = () => {
@@ -539,7 +540,7 @@ export default function TaskDetailsScreen() {
       setSuccessDialogType('updated');
       setBidUpdatedVisible(true);
     },
-    onError: (err) => Alert.alert('Could not update bid', errorMessage(err)),
+    onError: (err) => showTaskActionError('Could not update bid', err, () => router.push('/nin-verification')),
   });
 
   const submitBidEdit = () => {
@@ -577,7 +578,7 @@ export default function TaskDetailsScreen() {
         router.back();
       }
     },
-    onError: (err) => Alert.alert('Could not respond to the invitation', errorMessage(err)),
+    onError: (err) => showTaskActionError('Could not respond to the invitation', err, () => router.push('/nin-verification')),
   });
 
   // Prefill the shared amount/message inputs with the live bid before editing.

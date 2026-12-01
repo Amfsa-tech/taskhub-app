@@ -14,7 +14,7 @@ function load(file, mocks) {
     fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2020 },
   }).outputText;
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)(name => name in mocks ? mocks[name] : require(name), module, module.exports);
+  new Function('require', 'module', 'exports', code)(name => name in mocks ? mocks[name] : name === '@/components/taskhub/payout-verification-notice' ? { PayoutVerificationNotice: () => null } : name.startsWith('@/lib/task-') ? load(name.slice(2) + '.ts', mocks) : require(name), module, module.exports);
   return module.exports;
 }
 const local = { credentialId: 'device-credential', accountId: 'alice', accountType: 'user' };

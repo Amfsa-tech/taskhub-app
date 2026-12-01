@@ -52,11 +52,16 @@ export default function ReferralsScreen() {
             </View>)}
           </View>}
 
+          {referral.data?.pendingReferrals != null && <View style={styles.card}>
+            <Text style={styles.heading}>{referral.data.pendingReferrals.toLocaleString()} awaiting email confirmation</Text>
+            <Text style={styles.body}>These friends have signed up but have not confirmed their email yet.</Text>
+          </View>}
+
           <View style={styles.card}>
             <Text style={styles.heading}>How it works</Text>
             <Text style={styles.body}>Send your invite using Share invite, or copy your link.</Text>
             <Text style={styles.body}>Your friend’s signup form will already contain your referral code.</Text>
-            <Text style={styles.body}>Their new User or Tasker account will appear in your referral counts.</Text>
+            <Text style={styles.body}>A referral counts once your friend confirms their email. Identity verification is not needed.</Text>
           </View>
         </>}
       </ScrollView>

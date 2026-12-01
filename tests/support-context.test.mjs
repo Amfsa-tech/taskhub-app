@@ -11,7 +11,7 @@ const mobile = true;
 function load(file, mocks = {}) {
   const compiled = ts.transpileModule(readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const loadedModule = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(name => mocks[name] ?? require(name), loadedModule, loadedModule.exports);
+  new Function('require', 'module', 'exports', compiled)(name => mocks[name] ?? (name === '@/lib/device-model' ? load('lib/device-model.ts', mocks) : require(name)), loadedModule, loadedModule.exports);
   return loadedModule.exports;
 }
 

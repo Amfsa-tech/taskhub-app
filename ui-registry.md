@@ -676,3 +676,8 @@ Posting offers an unchecked Save this as my profile address checkbox only when t
 ### Backend identity corrections and KYC name mismatch - 2026-11-30
 
 Tasker profile first name, last name and date of birth are read-only, with a Contact support action explaining that they must match government ID. Customer names and Tasker phone, photo, bio, address and services remain editable. Display the public backend name-mismatch explanation with Contact support and Refresh status, with no capture retry until the server allows resubmission. Never show the ID holder's name on consumer screens. QoreID prefill uses the actual TaskHub first/last fields and never substitutes an invented surname.
+
+### Contextual identity verification and referral status
+- KYC errors retain the backend message and offer a purple Verify identity action only for tasker identity requirements. Customer hiring refusals retain the customer-facing message.
+- Wallet verification guidance uses the existing pale purple surface, dark semibold heading, muted body and purple action. Loading and retry states use the authoritative per-account verification query.
+- Referral pending counts are labeled awaiting email confirmation, with the existing white card, muted text and rounded borders. Missing counts are never invented.

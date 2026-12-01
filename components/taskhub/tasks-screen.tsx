@@ -1,3 +1,4 @@
+import { showTaskActionError } from '@/lib/task-identity-alert';
 import { taskIsAvailable } from '@/lib/task-deadline';
 import { TaskFilters } from '@/components/taskhub/task-filters';
 import { emptyTaskFilters, filterTask, hasTaskFilters, historyStatus, HISTORY_STATUSES, matchesTaskFilters, taskCategoryOptions, type FilterTask } from '@/lib/task-filters';
@@ -1078,7 +1079,7 @@ function TaskerJobsView({ insets, router, history }: { insets: any; router: any;
   };
 
   const showError = (e: unknown, fallback: string) =>
-    Alert.alert('Something went wrong', e instanceof Error ? e.message : fallback);
+    showTaskActionError('Something went wrong', e, () => router.push('/nin-verification'), fallback);
 
   const startMutation = useMutation({
     mutationFn: (taskId: string) => startTaskerTask(taskId),

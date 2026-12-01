@@ -195,9 +195,9 @@ export async function getUserTasks(params: TaskListParams = {}, signal?: AbortSi
   return { ...result, tasks: [...new Map(tasks.filter((task) => !params.status || task.status === params.status).map((task) => [task._id, task])).values()] };
 }
 
-/** Public list of open tasks. */
+/** Open tasks visible to the current account. */
 export async function getTasks(params: TaskListParams = {}, signal?: AbortSignal) {
-  const result = await api.get<TasksListResponse>(`/api/tasks${toQuery(params)}`, { signal, auth: false });
+  const result = await api.get<TasksListResponse>(`/api/tasks${toQuery(params)}`, { signal });
   return { ...result, tasks: result.tasks.filter((task) => taskIsAvailable(task)) };
 }
 

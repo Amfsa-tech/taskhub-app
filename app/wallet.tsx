@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PayoutVerificationNotice } from '@/components/taskhub/payout-verification-notice';
 import { FundWalletModal } from '@/components/taskhub/fund-wallet-modal';
 import { ScreenHeader } from '@/components/taskhub/screen-header';
 import { continueOnWebsite } from '@/lib/mobile-web-handoff';
@@ -394,6 +395,8 @@ export default function WalletScreen() {
             </Pressable>
           </View>
         ) : null}
+
+        {isTasker && <PayoutVerificationNotice />}
 
         {/* Transactions */}
         <Text style={styles.sectionTitle}>{isTasker ? 'Earnings' : 'Transactions'}</Text>

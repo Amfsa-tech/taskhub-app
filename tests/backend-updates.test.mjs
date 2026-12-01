@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url), root = path.resolve(import.meta.
 function load(file, mocks = {}) {
   const code = ts.transpileModule(readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const module = { exports: {} };
-  new Function('require','module','exports',code)(name => name in mocks ? mocks[name] : require(name), module, module.exports);
+  new Function('require','module','exports',code)(name => name in mocks ? mocks[name] : (name === '@/lib/device-model' ? load('lib/device-model.ts', mocks) : require(name)), module, module.exports);
   return module.exports;
 }
 

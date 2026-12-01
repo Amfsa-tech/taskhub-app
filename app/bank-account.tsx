@@ -1,3 +1,5 @@
+import { isIdentityRequiredError } from '@/lib/task-kyc';
+import { showTaskActionError } from '@/lib/task-identity-alert';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -93,6 +95,7 @@ export default function BankAccountScreen() {
         return addSavedBankAccount({ ...verified.data, ...details, isDefault: savedAccounts.length === 0 });
       }
     },
+    onError: (error) => { if (isIdentityRequiredError(error)) showTaskActionError('Could not save bank account', error, () => router.push('/nin-verification')); },
     onSuccess: async (result) => {
       if (result.code === 'OTP_REQUIRED') {
         const next = result.data;
@@ -127,7 +130,7 @@ export default function BankAccountScreen() {
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.savedBankAccounts() }),
     onError: (error) =>
-      Alert.alert('Could not remove account', error instanceof Error ? error.message : 'Please try again.'),
+      showTaskActionError('Could not remove account', error, () => router.push('/nin-verification')),
   });
 
   // Client accounts have no payout account to manage — every endpoint here

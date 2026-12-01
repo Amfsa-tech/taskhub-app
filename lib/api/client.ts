@@ -8,6 +8,7 @@ import { captureSupportRequest, clearSupportIssue, getSupportScope } from '@/lib
 //   - Normalize all failures into a single `ApiError` carrying the backend's
 //     `{ status, message }` payload so screens can show real messages.
 
+import { signInDeviceHeaders } from '@/lib/device-model';
 import { API_BASE_URL } from '@/lib/config';
 import type { ApiErrorBody } from './types';
 
@@ -139,6 +140,7 @@ async function requestApiData<T = unknown>(
   const finalHeaders: Record<string, string> = {
     Accept: 'application/json',
     'X-Client-Platform': 'mobile',
+    ...signInDeviceHeaders(path, method),
     ...headers,
   };
   if (body !== undefined && !isFormData) {

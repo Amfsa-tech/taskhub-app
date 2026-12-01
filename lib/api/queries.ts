@@ -301,8 +301,9 @@ export function useTaskerBankAccount(enabled = true) {
 
 /** All categories (main + sub). Cached longer — they rarely change. */
 export function useCategories() {
+  const { accountType, user } = useAuth();
   return useQuery({
-    queryKey: queryKeys.categories(),
+    queryKey: [...queryKeys.categories(), accountType ?? 'guest', user?._id],
     queryFn: ({ signal }) => getCategories(signal),
     staleTime: 5 * 60 * 1000,
   });

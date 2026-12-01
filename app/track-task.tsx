@@ -1,3 +1,4 @@
+import { showTaskActionError } from '@/lib/task-identity-alert';
 import { buildTimeline } from '@/lib/task-timeline';
 import TaskHubLogo from '@/assets/images/taskhub-logo.svg';
 import { taskMilestones } from '@/lib/task-lifecycle';
@@ -125,7 +126,7 @@ export default function TrackTaskScreen() {
       );
     },
     onError: (err) =>
-      Alert.alert('Could not start', err instanceof Error ? err.message : 'Please try again.'),
+      showTaskActionError('Could not start', err, () => router.push('/nin-verification')),
   });
 
   const submitWork = useMutation({
@@ -138,7 +139,7 @@ export default function TrackTaskScreen() {
       Alert.alert('Work submitted', 'The customer has been notified. Payment stays in escrow until they confirm completion.');
     },
     onError: (err) =>
-      Alert.alert('Could not submit work', err instanceof Error ? err.message : 'Please try again.'),
+      showTaskActionError('Could not submit work', err, () => router.push('/nin-verification')),
   });
 
   const confirmCompletion = useMutation({

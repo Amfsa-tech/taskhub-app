@@ -1,3 +1,5 @@
+import { isIdentityRequiredError } from '@/lib/task-kyc';
+import { showTaskActionError } from '@/lib/task-identity-alert';
 import { getSupportScope, makeSupportIssue } from '@/lib/support-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -155,6 +157,7 @@ export default function WithdrawScreen() {
         }
       }
       setError(message);
+      if (isIdentityRequiredError(err)) showTaskActionError('Could not withdraw', err, () => router.push('/nin-verification'));
     },
     onSettled: () => { submittingRef.current = false; },
   });

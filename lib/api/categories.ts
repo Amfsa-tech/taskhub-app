@@ -22,9 +22,9 @@ export interface CategoriesResponse {
   categories: Category[];
 }
 
-/** Public — all active categories (main + sub) in one flat list. */
+/** Active categories for the current account. The server controls role visibility. */
 export function getCategories(signal?: AbortSignal) {
-  return api.get<CategoriesResponse>('/api/categories', { signal, auth: false });
+  return api.get<CategoriesResponse>('/api/categories', { signal });
 }
 
 export { groupCategories, categoryShortcut, type MainCategoryGroup } from '@/lib/category-shortcuts';
