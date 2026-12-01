@@ -105,3 +105,16 @@ test('wallet guidance reads authoritative verification and keeps retry and ident
   query = { isPending: true };assert.match(JSON.stringify(PayoutVerificationNotice()), /Checking verification status/);
   query = { data: { data: { isVerified: true } } };assert.equal(PayoutVerificationNotice(),null);
 });
+
+test('device headers are plain text and capped at 60 characters on both platforms', () => {
+  for (const os of ['ios', 'android']) {
+    const { signInDeviceHeaders } = load('lib/device-model.ts', {
+      'react-native': { Platform: { OS: os } },
+      'react-native-device-info': { getModel: () => 'Phone\r\n\0' + 'X'.repeat(100), getBrand: () => 'Brand\n' },
+    });
+    const header = signInDeviceHeaders('/api/auth/user-login', 'POST')['X-Device-Model'];
+    assert.equal(header.length, 60);
+    assert.doesNotMatch(header, /[\x00-\x1f\x7f]/);
+    assert.deepEqual(signInDeviceHeaders('/api/tasks', 'GET'), {});
+  }
+});

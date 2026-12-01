@@ -10,7 +10,7 @@ export function getSignInDeviceModel(): string | undefined {
     const clean = (value: unknown) => typeof value === 'string'
       ? value.replace(/[\r\n\x00-\x1f\x7f]/g, '').trim() : '';
     const model = clean(device.getModel());
-    if (platform === 'ios') return model && !/^iPhone\d+,\d+$/i.test(model) ? model : 'iPhone';
+    if (platform === 'ios') return (model && !/^iPhone\d+,\d+$/i.test(model) ? model : 'iPhone').slice(0, 60);
     const brand = clean(device.getBrand());
     return [brand && !model.toLowerCase().includes(brand.toLowerCase()) ? brand : '', model]
       .filter(Boolean).join(' ').slice(0, 60) || 'Android';
