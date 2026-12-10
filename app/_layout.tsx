@@ -93,10 +93,6 @@ const errorStyles = StyleSheet.create({
   },
 });
 
-// Product decision: ask for notification permission right at launch. The id
-// only reaches the backend after login (auth-context owns that half).
-initPush();
-
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Geist_400Regular,
@@ -104,6 +100,10 @@ export default function RootLayout() {
     Geist_600SemiBold,
     Geist_700Bold,
   });
+
+  useEffect(() => {
+    if (fontsLoaded) return initPush();
+  }, [fontsLoaded]);
 
   if (!fontsLoaded) {
     return null;

@@ -681,3 +681,8 @@ Tasker profile first name, last name and date of birth are read-only, with a Con
 - KYC errors retain the backend message and offer a purple Verify identity action only for tasker identity requirements. Customer hiring refusals retain the customer-facing message.
 - Wallet verification guidance uses the existing pale purple surface, dark semibold heading, muted body and purple action. Loading and retry states use the authoritative per-account verification query.
 - Referral pending counts are labeled awaiting email confirmation, with the existing white card, muted text and rounded borders. Missing counts are never invented.
+
+### Push registration and permission confirmation
+- Use a platform-native alert with a single explicit confirmation action. Do not open the OS permission prompt during SDK initialization.
+- Production copy uses TaskHub task/message/payment language. SDK registration diagnostics are confined to development builds.
+- Respect a previous device permission decision; do not repeatedly interrupt returning customers. A server-assigned subscription is required before showing registration confirmation.

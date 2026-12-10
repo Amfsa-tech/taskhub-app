@@ -13,12 +13,17 @@
       "usesAppleSignIn": true,
       "bundleIdentifier": "com.amfsatech.taskhub",
       "buildNumber": "1",
+      "entitlements": {
+        "aps-environment": "production",
+        "com.apple.security.application-groups": ["group.com.amfsatech.taskhub.onesignal"]
+      },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Use Face ID to sign in to your TaskHub account on this device.",
         "NSLocationWhenInUseUsageDescription": "Taskhub Connect uses your location while you use the app to suggest nearby taskers and help you set a task location. For example, we can show taskers near your current area.",
         "NSCameraUsageDescription": "TaskHub uses your camera to verify your identity with a document and selfie.",
-        "NSMicrophoneUsageDescription": "TaskHub uses your microphone when identity verification requires a liveness video."
+        "NSMicrophoneUsageDescription": "TaskHub uses your microphone when identity verification requires a liveness video.",
+        "UIBackgroundModes": ["remote-notification"]
       }
     },
     "android": {
@@ -105,23 +110,6 @@
     "extra": {
       "router": {},
       "eas": {
-        "build": {
-          "experimental": {
-            "ios": {
-              "appExtensions": [
-                {
-                  "targetName": "OneSignalNotificationServiceExtension",
-                  "bundleIdentifier": "com.amfsatech.taskhub.OneSignalNotificationServiceExtension",
-                  "entitlements": {
-                    "com.apple.security.application-groups": [
-                      "group.com.amfsatech.taskhub.onesignal"
-                    ]
-                  }
-                }
-              ]
-            }
-          }
-        },
         "projectId": "e22d102b-63ce-4fd9-8439-27d234a7ae66"
       }
     },
