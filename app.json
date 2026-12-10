@@ -16,7 +16,9 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Use Face ID to sign in to your TaskHub account on this device.",
-        "NSLocationWhenInUseUsageDescription": "Taskhub Connect uses your location while you use the app to suggest nearby taskers and help you set a task location. For example, we can show taskers near your current area."
+        "NSLocationWhenInUseUsageDescription": "Taskhub Connect uses your location while you use the app to suggest nearby taskers and help you set a task location. For example, we can show taskers near your current area.",
+        "NSCameraUsageDescription": "TaskHub uses your camera to verify your identity with a document and selfie.",
+        "NSMicrophoneUsageDescription": "TaskHub uses your microphone when identity verification requires a liveness video."
       }
     },
     "android": {
@@ -30,7 +32,8 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA"
       ]
     },
     "web": {
@@ -85,7 +88,15 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "./plugins/with-native-kyc",
+      [
+        "@didit-protocol/sdk-react-native",
+        {
+          "iosVariant": "core",
+          "androidVariant": "core"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

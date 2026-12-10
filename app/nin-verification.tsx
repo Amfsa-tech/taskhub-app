@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as WebBrowser from 'expo-web-browser';
 import {
   ActivityIndicator,
   Alert,
@@ -19,9 +18,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isNameMismatch, isDuplicateIdentity, verificationRetryBlocked, verificationMessage } from '@/lib/verification-status';
 import { SupportContactButton } from '@/components/taskhub/support-contact';
 import { ScreenHeader } from '@/components/taskhub/screen-header';
-import { createDiditKycSession, getKycStatus, type KycStatusResponse } from '@/lib/api/kyc';
+import { createDiditKycSession, initiateNinKyc, reportKycFailure, getKycStatus, type KycStatusResponse } from '@/lib/api/kyc';
 import { queryKeys, useKycStatus, useVerificationStatus } from '@/lib/api/queries';
-import { continueOnWebsite } from '@/lib/mobile-web-handoff';
+import { prepareNativeKyc, type KycProvider } from '@/lib/native-kyc';
 import { useAuth } from '@/lib/auth/auth-context';
 import { useKycProviders } from '@/hooks/use-kyc-providers';
 import { kycProviderEnabled } from '@/lib/kyc-providers';
@@ -41,7 +40,7 @@ const COLORS = {
   placeholder: '#a0a0ba',
 };
 
-/** Hosted capture submits identity; only the authenticated backend decides KYC. */
+/** Native capture submits identity; only the authenticated backend decides KYC. */
 export default function NinVerificationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -56,9 +55,9 @@ export default function NinVerificationScreen() {
   const refetchRecord = recordQ.refetch;
   const mountedRef = useRef(false);
   const pollCleanupRef = useRef<(() => void) | null>(null);
-  const browserPendingRef = useRef(false);
-  const browserBackgroundedRef = useRef(false);
-  const [browserOpen, setBrowserOpen] = useState(false);
+  const capturePendingRef = useRef(false);
+  const captureCleanupRef = useRef<(() => void) | null>(null);
+  const [captureOpen, setCaptureOpen] = useState(false);
   const [resultPhase, setResultPhase] = useState<'idle' | 'checking' | 'processing'>('idle');
 
   const record = recordQ.data?.data;
@@ -76,7 +75,8 @@ export default function NinVerificationScreen() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      browserPendingRef.current = false;
+      capturePendingRef.current = false;
+      captureCleanupRef.current?.();
       pollCleanupRef.current?.();
     };
   }, []);
@@ -84,7 +84,7 @@ export default function NinVerificationScreen() {
   const checkResult = useCallback(() => {
     if (!mountedRef.current) return;
     pollCleanupRef.current?.();
-    setBrowserOpen(false);
+    setCaptureOpen(false);
     setResultPhase('checking');
     pollCleanupRef.current = pollVerificationResult({
       fetchStatus: async (signal) => (await getKycStatus(signal)).data,
@@ -107,13 +107,7 @@ export default function NinVerificationScreen() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
-        if (browserPendingRef.current) browserBackgroundedRef.current = true;
-      } else if (browserPendingRef.current && browserBackgroundedRef.current) {
-        // Android's browser promise resolves on OPEN, so wait for app return.
-        browserPendingRef.current = false;
-        checkResult();
-      } else if (!browserPendingRef.current) {
+      if (state === 'active' && !capturePendingRef.current) {
         void refetchRecord();
         void refetchAccount();
       }
@@ -122,7 +116,7 @@ export default function NinVerificationScreen() {
   }, [checkResult, refetchAccount, refetchRecord]);
 
   const canStart = accountType === 'tasker' && !isVerified && !retryBlocked
-    && Boolean(record) && resultPhase === 'idle' && !browserOpen && !recordQ.isError;
+    && Boolean(record) && resultPhase === 'idle' && !captureOpen && !recordQ.isError;
 
   const checkCanStart = async () => {
     const latest = await refetchRecord();
@@ -131,56 +125,47 @@ export default function NinVerificationScreen() {
     if (verificationRetryBlocked(latest.data.data)) throw new Error(verificationMessage(latest.data.data));
   };
 
-  const webFallback = useMutation({
-    mutationFn: async (provider?: 'qoreid') => {
-      await providers.checkEnabled(provider ?? 'didit');
-      await checkCanStart();
-      return continueOnWebsite({ action: 'identity-verification', provider });
-    },
-    onError: (error) => {
-      if (error instanceof ApiError && error.code === 'KYC_PROVIDER_DISABLED') void providers.refetch();
-      Alert.alert('Could not open TaskHub', error instanceof Error ? error.message : 'Please try again.');
-    },
-  });
-
   const startMutation = useMutation({
-    mutationFn: async () => {
-      await providers.checkEnabled('didit');
-      await checkCanStart();
-      return createDiditKycSession();
-    },
-    onSuccess: async (res) => {
-      if (!mountedRef.current) return;
-      if (!res.data.url) {
-        throw new Error('Verification is preparing. Please try again shortly.');
-      }
-      browserPendingRef.current = true;
-      browserBackgroundedRef.current = false;
-      setBrowserOpen(true);
+    mutationFn: async (provider: KycProvider) => {
+      if (capturePendingRef.current) return;
+      capturePendingRef.current = true;
+      setCaptureOpen(true);
+      let capture: ReturnType<typeof prepareNativeKyc> | undefined;
+      let reference: string | undefined;
       try {
-        const result = await WebBrowser.openBrowserAsync(res.data.url);
-        if (result.type === 'locked') throw new Error('The verification browser could not open.');
-        if (mountedRef.current && result.type !== 'opened' && browserPendingRef.current) {
-          browserPendingRef.current = false;
-          checkResult();
+        await providers.checkEnabled(provider);
+        await checkCanStart();
+        if (!mountedRef.current) return;
+        capture = prepareNativeKyc(provider);
+        captureCleanupRef.current = capture.dispose;
+        const response = provider === 'qoreid' ? await initiateNinKyc() : await createDiditKycSession();
+        if (provider === 'qoreid' && 'clientReference' in response.data) reference = response.data.clientReference;
+        if (!mountedRef.current) return;
+        const result = await capture.launch(response.data);
+        if (!mountedRef.current) return;
+        if (result === 'completed') checkResult();
+        else {
+          if (reference) await reportKycFailure(reference, 'Identity capture was cancelled.', 'SDK_CANCELLED').catch(() => {});
+          void refetchRecord();
+          void refetchAccount();
         }
       } catch (error) {
-        browserPendingRef.current = false;
-        if (mountedRef.current) setBrowserOpen(false);
+        if (reference && mountedRef.current) {
+          const timeout = error instanceof Error && /timed out during preparation/.test(error.message);
+          await reportKycFailure(reference, timeout ? 'Verification timed out during preparation' : 'The mobile SDK could not complete capture.', timeout ? 'SDK_TIMEOUT' : 'SDK_ERROR').catch(() => {});
+        }
         throw error;
+      } finally {
+        capture?.dispose();
+        captureCleanupRef.current = null;
+        capturePendingRef.current = false;
+        if (mountedRef.current) setCaptureOpen(false);
       }
     },
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === 'KYC_PROVIDER_DISABLED') {
-        void providers.refetch();
-        Alert.alert('Verification option unavailable', err.message);
-        return;
-      }
-      if (!mountedRef.current || verificationRetryBlocked(recordQ.data?.data)) return;
-      Alert.alert('Could not start verification', err instanceof Error ? err.message : 'Please try again later.', [
-        { text: 'Close', style: 'cancel' },
-        { text: 'Continue on the website', onPress: () => webFallback.mutate(undefined) },
-      ]);
+    onError: (error) => {
+      if (!mountedRef.current) return;
+      if (error instanceof ApiError && error.code === 'KYC_PROVIDER_DISABLED') void providers.refetch();
+      Alert.alert('Could not start verification', error instanceof Error ? error.message : 'Please try again later.');
     },
   });
 
@@ -258,7 +243,7 @@ export default function NinVerificationScreen() {
             </View>
 
             <Text style={styles.instructions}>
-              {isPending
+              {captureOpen ? 'Opening identity verification…' : isPending
                 ? 'Your documents are being reviewed. This usually takes a few minutes, check back shortly.'
                 : 'Choose an available verification option below.'}
             </Text>
@@ -278,9 +263,9 @@ export default function NinVerificationScreen() {
             )}
             {canStart && qoreidEnabled && (
               <Pressable accessibilityRole="button" style={styles.btn}
-                disabled={webFallback.isPending || startMutation.isPending} onPress={() => webFallback.mutate('qoreid')}>
+                disabled={startMutation.isPending || captureOpen} onPress={() => startMutation.mutate('qoreid')}>
                 <Text style={styles.btnText}>
-                  {webFallback.isPending ? 'Opening website…' : isRejected ? 'Retry with QoreID' : 'NIN Verification (QoreID)'}
+                  {startMutation.isPending ? 'Opening verification…' : isRejected ? 'Retry with QoreID' : 'NIN Verification (QoreID)'}
                 </Text>
               </Pressable>
             )}
@@ -292,8 +277,8 @@ export default function NinVerificationScreen() {
                   startMutation.isPending && styles.btnDisabled,
                   pressed && styles.btnPressed,
                 ]}
-                disabled={startMutation.isPending || webFallback.isPending}
-                onPress={() => startMutation.mutate()}>
+                disabled={startMutation.isPending || captureOpen}
+                onPress={() => startMutation.mutate('didit')}>
                 {startMutation.isPending ? (
                   <ActivityIndicator color={COLORS.brand} size="small" />
                 ) : (

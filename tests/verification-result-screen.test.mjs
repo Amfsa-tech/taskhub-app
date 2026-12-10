@@ -17,13 +17,13 @@ function load(relative,mocks={},cache=new Map()) {
 }
 
 
-async function mountScreen(t,{platformReturn='cancel',platform='ios',statuses=[{status:'approved',isVerified:true}],networkError=false,providersState={data:{anyEnabled:true,providers:[{key:'qoreid',enabled:true},{key:'didit',enabled:true}]}},disabledAtStart=false}={}) {
+async function mountScreen(t,{platformReturn='cancel',platform='ios',statuses=[{status:'approved',isVerified:true}],networkError=false,providersState={data:{anyEnabled:true,providers:[{key:'qoreid',enabled:true},{key:'didit',enabled:true}]}},disabledAtStart=false,captureResult='completed',nativeUnavailable=false}={}) {
   t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
   const record={data:{success:true,data:{status:'not_started',isVerified:false}},isLoading:false,isError:false,isRefetching:false};
   record.refetch=async()=>({data:record.data});
   // Deliberately stale; the screen must wait for the primary KYC result.
   const account={data:{data:{isVerified:true}},isLoading:false,isError:false,isRefetching:false,refetch:async()=>({})};
-  let calls=0,profileRefreshes=0,sessionCalls=0,providerChecks=0;const listeners=new Set(),alerts=[],handoffs=[];
+  let calls=0,profileRefreshes=0,sessionCalls=0,providerChecks=0;const listeners=new Set(),alerts=[],handoffs=[],launches=[],failures=[];
   const auth={accountType:'tasker',refreshProfile:async()=>{profileRefreshes++}};
   const subscribers=new Set();
   const subscribe=fn=>{subscribers.add(fn);return()=>subscribers.delete(fn)};
@@ -37,9 +37,9 @@ async function mountScreen(t,{platformReturn='cancel',platform='ios',statuses=[{
     '@/lib/api/queries':{useVerificationStatus:()=>{React.useSyncExternalStore(subscribe,()=>account.data);return account},useKycStatus:()=>{React.useSyncExternalStore(subscribe,()=>record.data);return record},queryKeys:{kycStatus:()=>['kyc','status'],verificationStatus:()=>['verification-status']}},
     '@/lib/api/client':{ApiError:class ApiError extends Error {}},
     '@/hooks/use-kyc-providers':{useKycProviders:()=>({...providersState,refetch:async()=>{},checkEnabled:async()=>{providerChecks++;if(disabledAtStart)throw Error('This verification option is currently unavailable.');}})},
-    '@/lib/mobile-web-handoff':{continueOnWebsite:async action=>{handoffs.push(action)}},
+     '@/lib/native-kyc':{prepareNativeKyc:provider=>{if(nativeUnavailable)throw Error('Please install the latest TaskHub app build.');return {dispose(){},launch:async()=>{launches.push(provider);return captureResult}}}},
     '@/lib/auth/auth-context':{useAuth:()=>auth},
-    '@/lib/api/kyc':{createDiditKycSession:async()=>{sessionCalls++;return{data:{url:'https://verification.example.invalid/session'}}},getKycStatus:async signal=>{
+    '@/lib/api/kyc':{initiateNinKyc:async()=>{sessionCalls++;return{data:{sdkSessionToken:'single-use-token',clientReference:'attempt-1'}}},reportKycFailure:async(...args)=>failures.push(args),createDiditKycSession:async()=>{sessionCalls++;return{data:{url:'https://verification.example.invalid/session'}}},getKycStatus:async signal=>{
       assert.equal(signal.aborted,false);calls++;if(networkError)throw Error('offline');return{data:statuses[Math.min(calls-1,statuses.length-1)]};
     }},
   };
@@ -49,9 +49,9 @@ async function mountScreen(t,{platformReturn='cancel',platform='ios',statuses=[{
   assert.doesNotMatch(text(),/Identity Verified/);
   const button=name=>renderer.root.findAllByType('Pressable').find(node=>node.findAllByType('Text').some(text=>text.props.children===name));
   const start=()=>act(async()=>button('Document Upload (Didit)').props.onPress());
-  return{renderer,text,button,start,sessionCalls:()=>sessionCalls,providerChecks:()=>providerChecks,record,account,alerts,handoffs,calls:()=>calls,profileRefreshes:()=>profileRefreshes,appState:state=>act(async()=>{for(const fn of [...listeners])fn(state)})};
+  return{renderer,text,button,start,sessionCalls:()=>sessionCalls,providerChecks:()=>providerChecks,record,account,alerts,handoffs,launches,failures,calls:()=>calls,profileRefreshes:()=>profileRefreshes,appState:state=>act(async()=>{for(const fn of [...listeners])fn(state)})};
 }
-for(const status of ['approved','under_review','rejected'])test(`mobile uses primary backend ${status} after hosted capture closes`,async t=>{
+for(const status of ['approved','under_review','rejected'])test(`mobile uses primary backend ${status} after native capture closes`,async t=>{
   const message='The document could not be read.';
   const fixture=await mountScreen(t,{statuses:[{status,isVerified:status==='approved',message,resubmissionAllowed:false}]});
   await fixture.start();
@@ -86,25 +86,24 @@ for(const networkError of [false,true])test(networkError?'mobile network failure
   const count=fixture.calls();await act(async()=>t.mock.timers.tick(90000));assert.equal(fixture.calls(),count);
   await act(async()=>fixture.renderer.unmount());
 });
-test('Android waits for return from the browser before checking',async t=>{
-  const fixture=await mountScreen(t,{platformReturn:'opened',statuses:[{status:'under_review',isVerified:false}]});
-  await fixture.start();assert.equal(fixture.calls(),0);
-  await fixture.appState('background');assert.equal(fixture.calls(),0);
-  await fixture.appState('active');assert.equal(fixture.calls(),1);assert.match(fixture.text(),/Your verification is under review/);
-  await act(async()=>fixture.renderer.unmount());
+test('Android checks backend results when native capture completes without a browser handoff',async t=>{
+ const fixture=await mountScreen(t,{platform:'android',statuses:[{status:'under_review',isVerified:false}]});
+ await fixture.start();assert.equal(fixture.calls(),1);assert.deepEqual(fixture.launches,['didit']);assert.deepEqual(fixture.handoffs,[]);
+ await act(async()=>fixture.renderer.unmount());
 });
+
 test('unmounting the mobile verification screen cancels subsequent checks',async t=>{
   const fixture=await mountScreen(t,{statuses:[{status:'pending',isVerified:false}]});await fixture.start();assert.equal(fixture.calls(),1);
   await act(async()=>fixture.renderer.unmount());await act(async()=>t.mock.timers.tick(180000));assert.equal(fixture.calls(),1);
 });
 
-for (const platform of ['ios','android']) test(`QoreID is first on ${platform} and can retry through the signed-in handoff`,async t=>{
+for (const platform of ['ios','android']) test(`QoreID is first on ${platform} and retries through the native SDK`,async t=>{
   const fixture=await mountScreen(t,{platform,statuses:[{status:'rejected',isVerified:false,resubmissionAllowed:true}]});
   assert.ok(fixture.text().indexOf('NIN Verification (QoreID)') < fixture.text().indexOf('Document Upload (Didit)'));
   await fixture.start();
   assert.ok(fixture.button('Retry with Didit'));
   await act(async()=>fixture.button('Retry with QoreID').props.onPress());
-  assert.deepEqual(fixture.handoffs,[{action:'identity-verification',provider:'qoreid'}]);
+  assert.deepEqual(fixture.handoffs,[]);assert.deepEqual(fixture.launches,['didit','qoreid']);
   await act(async()=>fixture.renderer.unmount());
 });
 
@@ -139,4 +138,17 @@ test('mobile rechecks a provider before launch and blocks a newly disabled optio
   assert.equal(fixture.sessionCalls(), 0);
   assert.match(JSON.stringify(fixture.alerts), /currently unavailable/);
   await act(async () => fixture.renderer.unmount());
+});
+
+for(const provider of ['didit','qoreid'])test(`native ${provider} cancellation stays unverified and never opens a website`,async t=>{
+ const fixture=await mountScreen(t,{captureResult:'cancelled'});
+ await act(async()=>fixture.button(provider==='didit'?'Document Upload (Didit)':'NIN Verification (QoreID)').props.onPress());
+ assert.doesNotMatch(fixture.text(),/Identity Verified/);assert.deepEqual(fixture.handoffs,[]);assert.equal(fixture.calls(),0);
+ assert.equal(fixture.failures.length,provider==='qoreid'?1:0);
+ await act(async()=>fixture.renderer.unmount());
+});
+test('an older binary does not create a backend session or redirect to the website',async t=>{
+ const fixture=await mountScreen(t,{nativeUnavailable:true});await fixture.start();
+ assert.equal(fixture.sessionCalls(),0);assert.deepEqual(fixture.handoffs,[]);assert.match(JSON.stringify(fixture.alerts),/latest TaskHub app build/);
+ await act(async()=>fixture.renderer.unmount());
 });

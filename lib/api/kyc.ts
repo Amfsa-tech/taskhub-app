@@ -1,22 +1,5 @@
 import { isNameMismatch, isDuplicateIdentity, type VerificationDecision } from '@/lib/verification-status';
-// Identity verification (KYC).
-//
-// The live path is **Didit's hosted flow**: `createDiditKycSession` asks the
-// backend to create a session (API key stays server-side) and returns a `url`
-// the app opens in a browser. Didit does the ID/selfie capture on that page
-// and reports the decision to the backend webhook, which flips the account's
-// KYC flag. No vendor SDK in the app is needed.
-//
-// The QoreID bindings below are a dormant alternative: `POST
-// /api/v1/nin/verify-nin` does NOT take a NIN — it returns credentials for the
-// QoreID capture SDK, which is not installed in this app. Calling
-// `initiateNinKyc` has a real side effect (it upserts a `pending`
-// KYCVerification row that shows up on the admin dashboard), so don't call it
-// speculatively — only if that SDK is ever added to continue the flow.
-//
-// For "is this account verified?", prefer `getVerificationStatus` in
-// `lib/auth/auth-api.ts`: it reads the account flag and is provider-agnostic.
-// `getKycStatus` also exposes the latest provider decision and retry policy.
+// Native capture uses short-lived backend sessions; the backend alone decides approval.
 
 import { api } from './client';
 import { parseKycProviders } from '@/lib/kyc-providers';
@@ -27,11 +10,12 @@ export async function getKycProviders(signal?: AbortSignal) {
 
 /** Credentials for the QoreID frontend SDK. Useless without that SDK. */
 export interface NinKycSession {
-  accessToken: string;
-  clientId: string;
+  sdkSessionToken: string;
+  preparationTimeoutMs?: number;
   /** Correlates this attempt; echo it back on failure via `reportKycFailure`. */
   clientReference: string;
-  flowId: string;
+  providerSessionId?: string;
+  expiresAt?: string;
 }
 
 export interface NinKycSessionResponse {
@@ -56,10 +40,11 @@ export function initiateNinKyc() {
 }
 
 /** Mark a started QoreID attempt as failed (SDK crash, user abandoned). */
-export function reportKycFailure(clientReference: string, errorReason?: string) {
+export function reportKycFailure(clientReference: string, errorReason?: string, errorCode?: string) {
   return api.post<{ message: string }>('/api/v1/nin/kyc-failure', {
     clientReference,
     errorReason,
+    errorCode,
   });
 }
 
@@ -73,11 +58,11 @@ export function registerDiditSession(sessionId: string) {
 /**
  * Create a Didit verification session (tasker-only). The backend calls Didit
  * with its server-side API key and registers the session → user mapping, so
- * the app only has to open the returned hosted-flow `url` in a browser.
+ * the mobile SDK uses the token from its documented hosted-session URL.
  * 503 means Didit isn't configured on the server; 409 means already verified.
  */
 export function createDiditKycSession() {
-  return api.post<{ success: boolean; data: { sessionId?: string; url?: string; status?: string; resumed?: boolean } }>(
+  return api.post<{ success: boolean; data: { sessionId?: string; sessionToken?: string; session_token?: string; url?: string; status?: string; resumed?: boolean } }>(
     '/api/v1/kyc/create-session',
   );
 }
