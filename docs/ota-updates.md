@@ -70,6 +70,8 @@ For incident recovery, follow the [EAS Update rollback guide](https://docs.expo.
 
 ## Expo push native migration
 
+The QoreID iOS compatibility adapter runs during `postinstall`, before EAS or local runtime fingerprints are calculated. Keep dependency installation scripts enabled. Generated `ios` and `android` directories are excluded via `.fingerprintignore`; app config, local config plugins and native dependencies remain fingerprint inputs. Never bypass an EAS runtime mismatch to ship a build.
+
 Expo notifications replaces the previous push SDK. This changes the native runtime and requires new iOS and Android builds. Do not publish it as an OTA update to an incompatible runtime. Configure FCM v1 (Android) and APNs (iOS) credentials for the existing EAS project. Notification permission uses the normal operating-system prompt after sign-in, with no custom testing or confirmation popups.
 
 Configure the existing [TaskHub EAS project credentials](https://expo.dev/accounts/ngtaskhub/projects/taskhub-app/credentials):

@@ -2,22 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { withMainActivity, withProjectBuildGradle, withDangerousMod } = require('expo/config-plugins');
 
-/** QoreID 3's stock plugin replaces Expo's iOS window/scene startup. Present
- * its capture controller modally instead, preserving Expo, links and sign-in. */
-function patchQoreIdIos(source) {
-  if (source.includes('// TaskHub: modal KYC presentation')) return source;
-  const start = source.indexOf('   private func controller()');
-  const end = source.lastIndexOf('\n}');
-  if (start < 0 || end < start || !source.includes('self.controller()?.pushViewController(vc, animated: false)')) {
-    throw new Error('QoreID native source changed. Review the TaskHub iOS compatibility adapter before building.');
-  }
-  source = source.slice(0, start) + '   private func controller() -> UIViewController? {\n        return RCTPresentedViewController()\n    }\n' + source.slice(end);
-  return source.replace('public class RCTRNQoreIdSdk: NSObject {', 'public class RCTRNQoreIdSdk: NSObject {\n    private weak var captureNavigation: UINavigationController?')
-    .replace('self.controller()?.pushViewController(vc, animated: false)',
-    '// TaskHub: modal KYC presentation\n                let navigation = UINavigationController(rootViewController: vc)\n                self.captureNavigation = navigation\n                navigation.setNavigationBarHidden(true, animated: false)\n                navigation.modalPresentationStyle = .fullScreen\n                self.controller()?.present(navigation, animated: true) {\n                    self.emitOnResult(["event": "CAPTURE_READY"])\n                }')
-    .replaceAll('self.controller()?.popViewController(animated: false)', 'self.captureNavigation?.dismiss(animated: true)')
-    .replace('self.emitOnResult(payload)\n            }\n', 'self.emitOnResult(payload)\n                self.captureNavigation?.dismiss(animated: true)\n            }\n');
-}
+const { patchQoreIdIos } = require('../scripts/patch-qoreid-ios.cjs');
 
 function withNativeKyc(config) {
   config = withMainActivity(config, mod => {
@@ -47,12 +32,7 @@ function withNativeKyc(config) {
     if (!source.includes('-keep class com.qoreid.sdk.**')) fs.writeFileSync(file, source + '\n-keep class com.qoreid.sdk.** { *; }\n');
     return mod;
   }]);
-  return withDangerousMod(config, ['ios', mod => {
-    const pkg = require.resolve('@qore-id/react-native-qoreid-sdk/package.json');
-    const file = path.join(path.dirname(pkg), 'ios/RCTRNQoreIdSdk.swift');
-    fs.writeFileSync(file, patchQoreIdIos(fs.readFileSync(file, 'utf8')));
-    return mod;
-  }]);
+  return config;
 }
 
 module.exports = withNativeKyc;

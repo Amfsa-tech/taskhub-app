@@ -1,0 +1,7 @@
+# Expo prebuild generates these directories from app config and config plugins.
+# Ignore both directory entries and contents so CNG fingerprints are stable
+# before and after prebuild. Native dependencies and local plugins stay hashed.
+android
+android/**/*
+ios
+ios/**/*
