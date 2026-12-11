@@ -8,7 +8,8 @@
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development",
-      "environment": "development"
+      "environment": "development",
+      "ios": { "image": "macos-sequoia-15.6-xcode-26.2" }
     },
     "preview": {
       "distribution": "internal",
@@ -16,12 +17,14 @@
         "buildType": "apk"
       },
       "channel": "preview",
-      "environment": "preview"
+      "environment": "preview",
+      "ios": { "image": "macos-sequoia-15.6-xcode-26.2" }
     },
     "production": {
       "autoIncrement": true,
       "channel": "production",
-      "environment": "production"
+      "environment": "production",
+      "ios": { "image": "macos-sequoia-15.6-xcode-26.2" }
     }
   },
   "submit": {

@@ -19,14 +19,29 @@ function patchQoreIdIos(source) {
 }
 
 
+// RN QoreID 3 leaves its binary pods unbounded. Releases 2.0.2+ require
+// Swift 6.4 / Xcode 27, which is incompatible with Expo 54's app lifecycle.
+function pinQoreIdPods(source) {
+  const pinned = "s.dependency 'QoreIDSDK', '2.0.1'\n  s.dependency 'QoreIDSDKDependencies', '1.0.8'";
+  if (source.includes(pinned)) return source;
+  if (!source.includes("s.dependency 'QoreIDSDK'\n")) {
+    throw new Error('QoreID podspec changed. Review native SDK compatibility before building.');
+  }
+  return source.replace("s.dependency 'QoreIDSDK'", pinned);
+}
+
 function applyQoreIdIosPatch() {
   const pkg = require.resolve('@qore-id/react-native-qoreid-sdk/package.json');
   const file = path.join(path.dirname(pkg), 'ios/RCTRNQoreIdSdk.swift');
   const original = fs.readFileSync(file, 'utf8');
   const patched = patchQoreIdIos(original);
   if (patched !== original) fs.writeFileSync(file, patched);
+  const podspec = path.join(path.dirname(pkg), 'RNQoreIdSdk.podspec');
+  const originalPods = fs.readFileSync(podspec, 'utf8');
+  const patchedPods = pinQoreIdPods(originalPods);
+  if (patchedPods !== originalPods) fs.writeFileSync(podspec, patchedPods);
 }
 
 // Apply before local/EAS fingerprints are calculated, rather than during prebuild.
 if (require.main === module) applyQoreIdIosPatch();
-module.exports = { patchQoreIdIos, applyQoreIdIosPatch };
+module.exports = { patchQoreIdIos, pinQoreIdPods, applyQoreIdIosPatch };
