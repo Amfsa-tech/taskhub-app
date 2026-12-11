@@ -5,3 +5,7 @@ android
 android/**/*
 ios
 ios/**/*
+# Kotlin's local compiler diagnostics are generated data, including inside
+# autolinked Gradle plugins. They are not part of the native runtime.
+**/.kotlin
+**/.kotlin/**/*

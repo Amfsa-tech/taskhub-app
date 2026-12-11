@@ -72,6 +72,8 @@ For incident recovery, follow the [EAS Update rollback guide](https://docs.expo.
 
 The QoreID iOS compatibility adapter runs during `postinstall`, before EAS or local runtime fingerprints are calculated. Keep dependency installation scripts enabled. Generated `ios` and `android` directories are excluded via `.fingerprintignore`; app config, local config plugins and native dependencies remain fingerprint inputs. Never bypass an EAS runtime mismatch to ship a build.
 
+Generated `.kotlin` compiler caches and diagnostic logs are also excluded, including those created inside autolinked Gradle plugins after a local Android compile. Running a local native check must not change the runtime fingerprint used for EAS Build or OTA updates.
+
 The same install step pins QoreIDSDK 2.0.1 and QoreIDSDKDependencies 1.0.8. The iOS build profiles pin Xcode 26.2, matching the SDK's Swift 6.2.3 compiler. QoreIDSDK 2.0.2 and 2.0.3 use Swift 6.4 module interfaces; adopting those needs a separately verified Expo/toolchain upgrade. Do not change these pins just to resolve CocoaPods to the newest release.
 
 Expo notifications replaces the previous push SDK. This changes the native runtime and requires new iOS and Android builds. Do not publish it as an OTA update to an incompatible runtime. Configure FCM v1 (Android) and APNs (iOS) credentials for the existing EAS project. Notification permission uses the normal operating-system prompt after sign-in, with no custom testing or confirmation popups.
