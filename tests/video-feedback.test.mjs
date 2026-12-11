@@ -46,8 +46,8 @@ function harness() {
   const mocks = {
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', Modal: 'Modal', RefreshControl: 'RefreshControl', ActivityIndicator: 'ActivityIndicator',
       Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove() {} }) }, StyleSheet: { create: value => value },
-      Alert: { alert: (...args) => alerts.push(args) }, Linking: { openURL: async url => { links.push(url); if (rejectLink) throw new Error('Unavailable'); } } },
-    'expo-router': { useRouter: () => router, usePathname: () => pathname },
+      Alert: { alert: (...args) => alerts.push(args) }, Linking: { addEventListener: () => ({ remove() {} }), openURL: async url => { links.push(url); if (rejectLink) throw new Error('Unavailable'); } } },
+    'expo-router': { useRouter: () => router, usePathname: () => pathname, useLocalSearchParams: () => ({}) },
     'expo-status-bar': { StatusBar: 'StatusBar' },
     'expo-image': { Image: 'Image' },
     'expo-web-browser': {},

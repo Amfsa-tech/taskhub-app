@@ -75,29 +75,32 @@ const rn = {
   ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator',
   Platform: { OS: 'android' }, StyleSheet: { create: value => value },
   AppState: { addEventListener: () => ({ remove() {} }) },
+  Linking: { addEventListener: () => ({ remove() {} }) },
 };
 const safeArea = { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) };
 async function walletFixture(platform = 'android') {
-  const calls = [], alerts = [];
-  const storage = new Map();
+  const calls = [], alerts = [], verifiedReferences = [];
+  const storage = new Map(), urlListeners = new Set();
+  let params = {}, verify = async () => ({ data: { transactionStatus: 'pending' } });
   let account = { user: { _id: 'alice' }, accountType: 'user' }, scope = 'alice', authorize = async () => true, checkout = async () => {};
   const query = () => ({ data: { data: {} } });
   const { default: Wallet } = load('app/wallet.tsx', {
-    'react-native': { ...rn, Platform: { OS: platform }, Alert: { alert: (...args) => alerts.push(args) } },
+    'react-native': { ...rn, Linking: { addEventListener: (event, listener) => { urlListeners.add(listener); return { remove: () => urlListeners.delete(listener) }; } }, Platform: { OS: platform }, Alert: { alert: (...args) => alerts.push(args) } },
     'react-native-safe-area-context': safeArea,
-    '@react-native-async-storage/async-storage': { getItem: async key => storage.get(key) ?? null, setItem: async (key, value) => { storage.set(key, value); calls.push('save'); } },
+    '@react-native-async-storage/async-storage': { getItem: async key => storage.get(key) ?? null, removeItem: async key => storage.delete(key), setItem: async (key, value) => { storage.set(key, value); calls.push('save'); } },
     '@tanstack/react-query': { useQueryClient: () => ({ invalidateQueries: async () => {} }) },
-    'expo-router': { useRouter: () => ({}) }, 'expo-status-bar': { StatusBar: 'StatusBar' },
-    'expo-web-browser': { openBrowserAsync: async () => { calls.push('checkout'); return checkout(); } },
+    'expo-router': { useRouter: () => ({}), useLocalSearchParams: () => params }, 'expo-status-bar': { StatusBar: 'StatusBar' },
+    'expo-web-browser': { openBrowserAsync: async () => { calls.push('checkout'); return checkout(); }, dismissBrowser: async () => { calls.push('dismiss-browser'); } },
     '@/components/taskhub/fund-wallet-modal': { FundWalletModal: 'FundWalletModal' },
     '@/components/taskhub/screen-header': { ScreenHeader: 'ScreenHeader' },
     '@/components/taskhub/support-contact': { SupportContactModal: 'SupportContactModal' },
+    '@/lib/wallet-payment-return': load('lib/wallet-payment-return.ts', {}),
     '@/lib/mobile-web-handoff': {}, '@/lib/config': { STELLAR_WALLET_ENABLED: false },
     '@/lib/auth/auth-context': { useAuth: () => account },
     '@/lib/auth/biometrics': { confirmWalletFundingBiometrics: async (...args) => { calls.push('biometrics'); return authorize(...args); } },
     '@/lib/api/queries': { useTaskerBalance: query, useTaskerTransactions: query, useWalletBalance: query, useWalletTransactions: query },
     '@/lib/api/tasks': { formatNaira: String, formatShortDate: String },
-    '@/lib/api/wallet': { verifyFunding: async () => { calls.push('verify'); return { data: { transactionStatus: 'pending' } }; }, initializeFunding: async amount => {
+    '@/lib/api/wallet': { verifyFunding: async reference => { calls.push('verify'); verifiedReferences.push(reference); return verify(reference); }, initializeFunding: async amount => {
       calls.push(['initialize', amount]); return { data: { authorizationUrl: 'https://checkout.example', reference: 'payment' } };
     } },
     '@/lib/support-context': { getSupportScope: () => scope, clearSupportIssue() {}, recordSupportIssue() {}, makeSupportIssue: () => ({}) },
@@ -107,7 +110,9 @@ async function walletFixture(platform = 'android') {
   await act(async () => tree.root.findAllByType('Pressable')[0].props.onPress());
   const modal = () => tree.root.findByType('FundWalletModal');
   return {
-    tree, calls, alerts, modal, Wallet, storage,
+    tree, calls, alerts, modal, Wallet, storage, verifiedReferences,
+    verify: fn => { verify = fn; },
+    returnToApp: async reference => { await act(async () => { params = { paymentReference: reference }; for (const listener of urlListeners) listener({ url: 'taskhubapp://wallet?paymentReference=' + encodeURIComponent(reference) }); tree.update(React.createElement(Wallet)); }); },
     checkout: fn => { checkout = fn; },
     submit: async amount => {
       let request;
@@ -333,4 +338,53 @@ test('late withdrawal confirmation cannot submit after leaving or switching task
     assert.deepEqual(f.calls, ['biometrics']); assert.equal(f.alerts.length, 0);
     if (leave === 'switch') await f.close();
   }
+});
+
+
+test('payment return accepts only the wallet app route and treats the reference as untrusted', () => {
+  const { fundingReferenceFromUrl } = load('lib/wallet-payment-return.ts', {});
+  assert.equal(fundingReferenceFromUrl('taskhubapp://wallet?paymentReference=WF-owned'), 'WF-owned');
+  assert.equal(fundingReferenceFromUrl('taskhubapp:///wallet?paymentReference=WF-owned'), 'WF-owned');
+  for (const url of ['https://example.com/wallet?paymentReference=WF-owned', 'taskhubapp://admin?paymentReference=WF-owned', 'taskhubapp://wallet/other?paymentReference=WF-owned', 'taskhubapp://wallet?paymentReference=%0Awrong']) assert.equal(fundingReferenceFromUrl(url), null);
+});
+
+test('iOS checkout returns dismiss Safari and verify only the saved checkout, without trusting provider status', async () => {
+  const f = await walletFixture('ios');
+  let finish;
+  f.checkout(() => new Promise(done => { finish = done; }));
+  f.verify(async () => ({ data: { transactionStatus: 'success' } }));
+  let request;
+  await act(async () => { request = f.modal().props.onSubmit(1200); });
+  await act(async () => { f.modal().props.onDismiss(); });
+  await f.returnToApp('unrelated-checkout');
+  assert.deepEqual(f.verifiedReferences, []);
+  await f.returnToApp('payment');
+  assert.ok(f.calls.includes('dismiss-browser'));
+  assert.deepEqual(f.verifiedReferences, ['payment']);
+  assert.equal(f.storage.size, 0);
+  await act(async () => { finish({ type: 'dismiss' }); await request; });
+  assert.deepEqual(f.verifiedReferences, ['payment']);
+  await f.close();
+});
+
+test('a payment check completing after an account switch cannot clear the next account checkout', async () => {
+  const f = await walletFixture();
+  await f.submit(1200);
+  let resolve;
+  f.verify(() => new Promise(done => { resolve = done; }));
+  await f.returnToApp('payment');
+  f.switchAccount();
+  await act(async () => { f.tree.update(React.createElement(f.Wallet)); });
+  await act(async () => { resolve({ data: { transactionStatus: 'success' } }); });
+  assert.equal(f.storage.size, 1);
+  await f.close();
+});
+
+test('a return link arriving together with an account switch cannot verify the previous account checkout', async () => {
+  const f = await walletFixture();
+  await f.submit(1200);
+  f.switchAccount();
+  await f.returnToApp('payment');
+  assert.deepEqual(f.verifiedReferences, []);
+  await f.close();
 });

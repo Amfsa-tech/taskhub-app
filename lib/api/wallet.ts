@@ -183,7 +183,7 @@ export function getTaskerTransactions(
 
 /** Start funding. Amount in naira (min ₦100). Returns the checkout URL + reference. */
 export function initializeFunding(amount: number) {
-  return api.post<InitFundingResponse>('/api/wallet/fund/initialize', { amount });
+  return api.post<InitFundingResponse>('/api/wallet/fund/initialize', { amount, returnToApp: true });
 }
 
 /** Confirm a funding payment by its reference (also credited async by webhook). */

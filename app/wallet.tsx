@@ -1,11 +1,11 @@
 import { clearSupportIssue, getSupportScope, makeSupportIssue, recordSupportIssue, type SupportIssue } from '@/lib/support-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PayoutVerificationNotice } from '@/components/taskhub/payout-verification-notice';
@@ -24,6 +24,7 @@ import { confirmWalletFundingBiometrics } from '@/lib/auth/biometrics';
 import { formatNaira, formatShortDate } from '@/lib/api/tasks';
 import { initializeFunding, verifyFunding, type WalletTransaction } from '@/lib/api/wallet';
 import { STELLAR_WALLET_ENABLED } from '@/lib/config';
+import { fundingReferenceFromUrl, fundingReturnReference } from '@/lib/wallet-payment-return';
 
 const COLORS = {
   canvas: '#f9f9fb',
@@ -45,6 +46,7 @@ type PendingFunding = {
   authorizationUrl: string;
   amount: number;
   initiatedAt: string;
+  accountKey?: string;
 };
 
 const PENDING_FUNDING_KEY = '@taskhub/pending-wallet-funding';
@@ -78,6 +80,8 @@ function TransactionRow({ tx }: { tx: WalletTransaction }) {
 export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { paymentReference } = useLocalSearchParams<{ paymentReference?: string }>();
+  const returnReference = fundingReturnReference(paymentReference);
   const queryClient = useQueryClient();
   const { accountType, user } = useAuth();
   const isTasker = accountType === 'tasker';
@@ -102,6 +106,7 @@ export default function WalletScreen() {
   const fundingRef = useRef(false);
   const fundingDismissRef = useRef<((dismissed: boolean) => void) | null>(null);
   const checkoutRef = useRef(false);
+  const returnedCheckoutRef = useRef<string | null>(null);
   const [checkoutOpening, setCheckoutOpening] = useState(false);
   const mountedRef = useRef(true);
   const fundingAccountRef = useRef('');
@@ -124,10 +129,12 @@ export default function WalletScreen() {
     // launching it; iOS must wait for the native dismissal-completion event.
     if (!fundOpen && Platform.OS !== 'ios') onFundingDismiss();
   }, [fundOpen, onFundingDismiss]);
-  const [pendingFunding, setPendingFunding] = useState<PendingFunding | null>(null);
+  const [storedFunding, setPendingFunding] = useState<PendingFunding | null>(null);
   const [checkingFunding, setCheckingFunding] = useState(false);
   const checkingRef = useRef(false);
+  const checkVersionRef = useRef(0);
   const pendingKey = user?._id ? `${PENDING_FUNDING_KEY}:${user._id}` : null;
+  const pendingFunding = storedFunding?.accountKey === pendingKey ? storedFunding : null;
 
   const transactions = txQ.data?.transactions ?? [];
 
@@ -143,6 +150,11 @@ export default function WalletScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    // A different account must never inherit the previous account's checkout UI.
+    checkVersionRef.current += 1;
+    checkingRef.current = false;
+    setCheckingFunding(false);
+    setPendingFunding(null);
     if (!pendingKey || isTasker) {
       setPendingFunding(null);
       return;
@@ -150,7 +162,7 @@ export default function WalletScreen() {
 
     AsyncStorage.getItem(pendingKey)
       .then((stored) => {
-        if (!cancelled && stored) setPendingFunding(JSON.parse(stored) as PendingFunding);
+        if (!cancelled && stored) setPendingFunding({ ...JSON.parse(stored), accountKey: pendingKey } as PendingFunding);
       })
       .catch(() => {
         // A storage failure must not make the wallet unusable.
@@ -165,19 +177,26 @@ export default function WalletScreen() {
     async (payment: PendingFunding, notify = true) => {
       if (checkingRef.current || !pendingKey) return;
       const requestScope = getSupportScope();
+      const requestAccount = fundingAccountRef.current;
+      const version = ++checkVersionRef.current;
+      const isCurrent = () => mountedRef.current && version === checkVersionRef.current
+        && requestScope === getSupportScope() && requestAccount === fundingAccountRef.current;
       checkingRef.current = true;
       setCheckingFunding(true);
       try {
         const result = await verifyFunding(payment.reference);
+        if (!isCurrent()) return;
         const status = result.data.transactionStatus;
         const issue = status === 'failed' ? makeSupportIssue('payment-failed', undefined, payment.reference, requestScope)
           : status === 'pending' ? makeSupportIssue('payment-pending', undefined, payment.reference, requestScope) : undefined;
         if (issue) recordSupportIssue(issue, `payment:${payment.reference}`, requestScope);
         else if (status === 'success') clearSupportIssue(`payment:${payment.reference}`, requestScope);
         await queryClient.invalidateQueries({ queryKey: ['wallet'] });
+        if (!isCurrent()) return;
 
         if (status === 'success' || status === 'failed') {
           await AsyncStorage.removeItem(pendingKey);
+          if (!isCurrent()) return;
           setPendingFunding(null);
         }
 
@@ -197,6 +216,7 @@ export default function WalletScreen() {
           }
         }
       } catch (error) {
+        if (!isCurrent()) return;
         const issue = makeSupportIssue('check-payment', error, payment.reference, requestScope);
         recordSupportIssue(issue, `payment:${payment.reference}`, requestScope);
         if (notify && requestScope === getSupportScope()) {
@@ -210,12 +230,31 @@ export default function WalletScreen() {
           );
         }
       } finally {
-        checkingRef.current = false;
-        setCheckingFunding(false);
+        if (isCurrent()) {
+          checkingRef.current = false;
+          setCheckingFunding(false);
+        }
       }
     },
     [pendingKey, queryClient],
   );
+
+  useEffect(() => {
+    if (!pendingFunding || isTasker) return;
+    const scope = getSupportScope();
+    const returned = (reference: string | null) => {
+      if (reference !== pendingFunding.reference || scope !== getSupportScope()) return;
+      returnedCheckoutRef.current = reference;
+      // Expo Router handles navigation, but Safari still needs explicit dismissal.
+      if (Platform.OS === 'ios' && checkoutRef.current) {
+        void WebBrowser.dismissBrowser().catch(() => {});
+      }
+      void checkFundingStatus(pendingFunding, false);
+    };
+    const listener = Linking.addEventListener('url', ({ url }) => returned(fundingReferenceFromUrl(url)));
+    returned(returnReference);
+    return () => listener.remove();
+  }, [checkFundingStatus, isTasker, pendingFunding, returnReference]);
 
   useEffect(() => {
     if (!pendingFunding) return;
@@ -228,6 +267,7 @@ export default function WalletScreen() {
   const openFundingCheckout = useCallback(async (payment: PendingFunding) => {
     if (checkoutRef.current || !mountedRef.current) return;
     checkoutRef.current = true;
+    returnedCheckoutRef.current = null;
     const requestScope = getSupportScope();
     setCheckoutOpening(true);
     try {
@@ -239,7 +279,7 @@ export default function WalletScreen() {
       if (!mountedRef.current || requestScope !== getSupportScope()) return;
       clearSupportIssue('funding', requestScope);
       // Android resolves when its separate Activity opens; iOS resolves on close.
-      if (Platform.OS === 'ios') await checkFundingStatus(payment, true);
+      if (Platform.OS === 'ios' && returnedCheckoutRef.current !== payment.reference) await checkFundingStatus(payment, true);
     } catch (error) {
       if (!mountedRef.current || requestScope !== getSupportScope()) return;
       const issue = makeSupportIssue('fund-wallet', error, payment.reference, requestScope);
@@ -275,6 +315,7 @@ export default function WalletScreen() {
         reference,
         amount,
         initiatedAt: new Date().toISOString(),
+        accountKey: pendingKey,
       };
 
       if (!pendingKey) throw new Error('Your session is not ready. Please sign in again.');
