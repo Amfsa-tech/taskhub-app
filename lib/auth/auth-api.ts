@@ -324,18 +324,14 @@ export function deleteAccount(payload: DeleteAccountPayload) {
   });
 }
 
-/**
- * Register this device's OneSignal subscription id so the backend's push
- * pipeline (new tasks, bids, chat, withdrawals) can reach it. Role-scoped
- * paths — a user token 401s on the tasker route and vice versa.
- */
-export function updateNotificationId(type: AccountType, notificationId: string) {
+/** Register this device's Expo push token with the signed-in account. */
+export function updateNotificationId(type: AccountType, notificationId: string, sessionToken?: string, platform?: string) {
   const who = type === 'tasker' ? 'tasker' : 'user';
-  return api.put<MessageResponse>(`${BASE}/${who}/notification-id`, { notificationId });
+  return api.put<MessageResponse>(`${BASE}/${who}/notification-id`, { notificationId, platform }, { token: sessionToken, timeoutMs: 8000 });
 }
 
-/** Detach the device on sign-out so pushes stop following a logged-out account. */
-export function removeNotificationId(type: AccountType) {
+/** Remove this account/device only; other signed-in phones keep receiving alerts. */
+export function removeNotificationId(type: AccountType, notificationId?: string, sessionToken?: string) {
   const who = type === 'tasker' ? 'tasker' : 'user';
-  return api.delete<MessageResponse>(`${BASE}/${who}/notification-id`);
+  return apiRequest<MessageResponse>(`${BASE}/${who}/notification-id`, { method: 'DELETE', body: { notificationId }, token: sessionToken, timeoutMs: 8000 });
 }

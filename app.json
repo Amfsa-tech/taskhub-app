@@ -14,8 +14,7 @@
       "bundleIdentifier": "com.amfsatech.taskhub",
       "buildNumber": "1",
       "entitlements": {
-        "aps-environment": "production",
-        "com.apple.security.application-groups": ["group.com.amfsatech.taskhub.onesignal"]
+        "aps-environment": "production"
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -47,9 +46,10 @@
     },
     "plugins": [
       [
-        "onesignal-expo-plugin",
+        "expo-notifications",
         {
-          "mode": "production"
+          "color": "#6c3bff",
+          "defaultChannel": "taskhub-updates"
         }
       ],
       "expo-router",

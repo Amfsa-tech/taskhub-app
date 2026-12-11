@@ -114,6 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const profileSession = useRef(0);
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = token;
+  const pushTokenRef = useRef<string | undefined>(undefined);
+  const pushVersionRef = useRef(0);
+  const pendingPushRegistration = useRef<Promise<unknown> | null>(null);
   const accountTypeRef = useRef<AccountType | null>(null);
   accountTypeRef.current = accountType;
 
@@ -134,19 +137,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, []);
 
-  // Whenever a session is active, hand the device's OneSignal subscription id
-  // to the backend (it may arrive late — first grant of the permission prompt —
-  // hence the watcher rather than a one-shot read). Covers every sign-in path
-  // plus the bootstrap restore.
+  // Keep device registration scoped to the exact account/session that started it.
   useEffect(() => {
+    const version = ++pushVersionRef.current;
     if (!token || !accountType) return;
-    const stop = watchPushSubscriptionId((id) => {
-      updateNotificationId(accountType, id).catch(() => {
-        // Non-blocking: a failed registration never interrupts the session;
-        // the next launch retries.
-      });
+    const stop = watchPushSubscriptionId((expoToken) => {
+      if (version !== pushVersionRef.current) return;
+      pushTokenRef.current = expoToken;
+      const previous = pendingPushRegistration.current ?? Promise.resolve();
+      pendingPushRegistration.current = previous.catch(() => {}).then(() => {
+        if (version !== pushVersionRef.current) return;
+        return updateNotificationId(accountType, expoToken, token, Platform.OS);
+      }).catch(() => {});
     });
-    return stop;
+    return () => { if (version === pushVersionRef.current) pushVersionRef.current += 1; stop(); };
   }, [token, accountType]);
 
   const applySession = useCallback(
@@ -345,12 +349,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    pushVersionRef.current += 1;
+    await pendingPushRegistration.current;
     // Best-effort server logout. Local credentials are cleared regardless.
     try {
       // Detach this device from push first, while the token still works —
       // otherwise notifications keep arriving for the signed-out account.
       if (tokenRef.current && accountTypeRef.current) {
-        await removeNotificationId(accountTypeRef.current);
+        await removeNotificationId(accountTypeRef.current, pushTokenRef.current, tokenRef.current);
       }
     } catch {
       // ignore — push detach is best-effort
@@ -360,6 +366,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore — proceed with local clear regardless
     }
+    pushTokenRef.current = undefined;
     await clearSession();
     setApiToken(null);
     setToken(null);

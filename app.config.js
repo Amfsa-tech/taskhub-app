@@ -12,10 +12,5 @@ module.exports = ({ config }) => {
       ...config.ios,
       entitlements: { ...config.ios?.entitlements, 'aps-environment': mode },
     },
-    plugins: (config.plugins ?? []).map((plugin) =>
-      Array.isArray(plugin) && plugin[0] === 'onesignal-expo-plugin'
-        ? [plugin[0], { ...plugin[1], mode }]
-        : plugin,
-    ),
   };
 };

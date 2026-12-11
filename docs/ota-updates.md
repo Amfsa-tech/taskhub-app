@@ -24,7 +24,7 @@ Submit and release the resulting binaries through the usual store process. A pre
 
 Each channel points to the EAS branch with the same name. These branches are separate from Git branches. Pushing Git commits does not publish an OTA update.
 
-EAS environments supply the public API URL, Google sign-in client IDs, and OneSignal app ID to both native builds and OTA exports. Keep their values appropriate for the target environment. `EXPO_PUBLIC_*` values are included in the app and must never contain secrets.
+EAS environments supply the public API URL and Google sign-in client IDs to both native builds and OTA exports. Keep their values appropriate for the target environment. `EXPO_PUBLIC_*` values are included in the app and must never contain secrets.
 
 The initial production values are preserved, and development and preview start with the same service configuration as the previous build profiles. Their update channels remain separate.
 
@@ -67,3 +67,14 @@ Tasker withdrawal submission uses the same current-account/current-device biomet
 Calendar buttons open the calendar immediately in an overlay: a floating modal containing the native calendar on iOS and a native calendar dialog on Android. The calendar does not expand into the form or require tapping a compact date label first. Task posting, editing, reopening and history date filters share this presentation. iOS selection callbacks run after native dismissal so a reopen request or alert cannot race the calendar presentation. Dates continue to use the existing plain-date API format. These are JavaScript changes to the date-picker module already included in the store builds.
 
 For incident recovery, follow the [EAS Update rollback guide](https://docs.expo.dev/eas-update/rollbacks/). No production OTA update or store build is published merely by installing this configuration.
+
+## Expo push native migration
+
+Expo notifications replaces the previous push SDK. This changes the native runtime and requires new iOS and Android builds. Do not publish it as an OTA update to an incompatible runtime. Configure FCM v1 (Android) and APNs (iOS) credentials for the existing EAS project. Notification permission uses the normal operating-system prompt after sign-in, with no custom testing or confirmation popups.
+
+Configure the existing [TaskHub EAS project credentials](https://expo.dev/accounts/ngtaskhub/projects/taskhub-app/credentials):
+
+- Android, `com.taskhub.connect`: upload an FCM v1 service-account JSON for Firebase project `taskhub-connect-31a2d`. This is separate from `google-services.json`, which configures the app but cannot authenticate Expo's push delivery. Follow [Expo's FCM credential instructions](https://docs.expo.dev/push-notifications/fcm-credentials/).
+- iOS, `com.amfsatech.taskhub`: configure an Apple APNs push key. `eas credentials --platform ios` can guide an authorized Apple Developer account through push-key setup.
+- Set `GOOGLE_SERVICES_JSON` as an EAS file variable for remote Android builds, or provide the local Firebase client file when building. Never include a service-account private key or APNs private key in the app.
+- Deploy the matching backend Expo token registration and delivery implementation, then install new store binaries. Test real messages, invitations and matching-category tasks on both platforms with the app open, backgrounded and closed. Check notification-tap navigation and later Expo delivery receipts. Mocked tests and successful bundles do not establish delivery to a phone.

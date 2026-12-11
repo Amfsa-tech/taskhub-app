@@ -20,7 +20,7 @@ import { useAppStateFocus } from '@/hooks/use-app-state-focus';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { setEmailVerificationHandler } from '@/lib/api/client';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
-import { initPush } from '@/lib/push';
+import { initPush, isPushNavigationPathReady, setPushNavigationReady } from '@/lib/push';
 import { queryClient } from '@/lib/query-client';
 
 import { LocationProvider } from '@/context/LocationContext';
@@ -132,6 +132,11 @@ function RootNavigator() {
   const pathname = usePathname();
   const router = useRouter();
   const navigationKey = useRootNavigationState()?.key;
+
+  useEffect(() => {
+    setPushNavigationReady(Boolean(navigationKey && !isBootstrapping && accountType && user && isPushNavigationPathReady(pathname)));
+    return () => setPushNavigationReady(false);
+  }, [navigationKey, isBootstrapping, accountType, user, pathname]);
 
   useEffect(() => {
     if (!navigationKey || !accountType || !user?.emailAddress || pathname === '/otp') return;
