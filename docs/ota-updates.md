@@ -86,3 +86,12 @@ Configure the existing [TaskHub EAS project credentials](https://expo.dev/accoun
 - iOS, `com.amfsatech.taskhub`: configure an Apple APNs push key. `eas credentials --platform ios` can guide an authorized Apple Developer account through push-key setup.
 - Set `GOOGLE_SERVICES_JSON` as an EAS file variable for remote Android builds, or provide the local Firebase client file when building. Never include a service-account private key or APNs private key in the app.
 - Deploy the matching backend Expo token registration and delivery implementation, then install new store binaries. Test real messages, invitations and matching-category tasks on both platforms with the app open, backgrounded and closed. Check notification-tap navigation and later Expo delivery receipts. Mocked tests and successful bundles do not establish delivery to a phone.
+
+
+## Store version 1.0.1 maintenance
+
+The JavaScript-only branch `codex/dec12-legacy-ota` backports customer fixes to the existing store binaries without adding the native KYC/Expo notification dependencies. It is based on `dbf6aeb`; its first maintenance commit is `0ba0cda`. Do not merge its old native configuration into main/development.
+
+The verified production fingerprints are `007c83aa8fac053ab64b9ee714281aef21a58c13` for iOS build 29 and `fb766f8be3a0b352a84f918ec6cf24ab5e72b228` for Android build 13. Native files and the dependency lockfile remain identical to the baseline. Identity verification stays in the hosted web flow; the retired OneSignal JavaScript bootstrap is disabled. OTA cannot uninstall its already-embedded native dependency or add Expo push to those binaries.
+
+Main uses the separate 1.0.2 native runtimes: `889d7ed7785db6ca1677e50910cc84aaddbc4ad2` (iOS build 32) and `553de1ec8740d10e0232b932ef4a5fda3a2c3224` (Android build 17). Keep publishing tested updates for each maintained runtime on the production channel. The channel's newest compatible update is chosen separately for each platform/runtime; never force a fingerprint match. Store submission/release remains on hold until explicitly requested.
