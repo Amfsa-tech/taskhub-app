@@ -18,9 +18,9 @@ import {
   type ReactNode,
 } from 'react';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { ApiError, getApiToken, setApiToken, setAuthRefreshHandler } from '@/lib/api/client';
+import { ApiError, getApiToken, setApiToken, setAuthRefreshHandler, setAuthActivityHandler } from '@/lib/api/client';
 import { watchPushSubscriptionId } from '@/lib/push';
 import { queryClient } from '@/lib/query-client';
 import {
@@ -47,6 +47,7 @@ import {
   saveSession,
   saveTokens,
   saveUser,
+  saveSessionActivity,
 } from './storage';
 import type { AccountType, AppleProfile, AuthUser, GoogleCompleteSignupPayload, GoogleProfile, LinkedRolePayload, LoginPayload, SocialCompleteSignupPayload } from './types';
 import type { SwitchModeResponse } from './auth-api';
@@ -165,15 +166,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const renewAccessToken = useCallback(async (): Promise<string | null> => {
+    const originatingToken = getApiToken();
     const storedRefreshToken = await loadRefreshToken();
     if (!storedRefreshToken) return null;
     try {
       const refreshed = await refreshSessionToken(storedRefreshToken);
-      setApiToken(refreshed.token);
+      if (getApiToken() !== originatingToken) return null;
+      // Keep the successor refresh credential durable before exposing the new
+      // access token, so a restart cannot reuse the old refresh credential.
+      const saved = await saveTokens(refreshed.token, refreshed.refreshToken, originatingToken);
+      if (saved === false || getApiToken() !== originatingToken) return null;
+      setApiToken(refreshed.token, true);
       setToken(refreshed.token);
-      await saveTokens(refreshed.token, refreshed.refreshToken);
+      tokenRef.current = refreshed.token;
       return refreshed.token;
     } catch (error) {
+      if (getApiToken() !== originatingToken) return null;
       if (error instanceof ApiError && error.isUnauthorized) {
         await clearSession();
         setApiToken(null);
@@ -185,6 +193,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       throw error;
     }
+  }, []);
+
+  useEffect(() => {
+    let lastSaved = 0;
+    const activity = () => {
+      if (!getApiToken() || AppState.currentState !== 'active' || Date.now() - lastSaved < 60_000) return;
+      lastSaved = Date.now();
+      void saveSessionActivity().catch(() => {});
+    };
+    setAuthActivityHandler(activity);
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') activity(); });
+    return () => { listener.remove(); setAuthActivityHandler(null); };
   }, []);
 
   useEffect(() => {
@@ -201,6 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const session = await loadSession();
         if (cancelled || !session) return;
         applySession(session.accountType, session.token, session.user);
+        await saveSessionActivity();
 
         // Refresh the full profile in the background; ignore transient failures.
         try {
@@ -211,7 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (err) {
           // A 401 means the stored token is no longer valid — clear it.
-          if (err instanceof ApiError && err.isUnauthorized && !err.afterSuccessfulRefresh && !cancelled) {
+          if (err instanceof ApiError && err.isUnauthorized && !err.afterSuccessfulRefresh && !cancelled && getApiToken() === session.token) {
             await clearSession();
             setApiToken(null);
             setToken(null);

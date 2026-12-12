@@ -1,7 +1,7 @@
 // Auth endpoint bindings. All paths are relative to `/api/auth`.
 
 import { isNameMismatch, isDuplicateIdentity } from '@/lib/verification-status';
-import { api, apiRequest } from '@/lib/api/client';
+import { ApiError, api, apiRequest } from '@/lib/api/client';
 import { profileNameParts } from '@/lib/profile-name';
 import type { PickedImage } from '@/lib/image-picker';
 import type {
@@ -51,12 +51,18 @@ export function login(type: AccountType, payload: LoginPayload) {
 /**
  * Rotate the refresh credential and obtain a short-lived access token.
  */
-export function refreshSessionToken(refreshToken: string) {
-  return api.post<{ status: string; token: string; refreshToken?: string; user_type: AccountType }>(
-    `${BASE}/refresh`,
-    { refreshToken },
-    { auth: false, skipAuthRefresh: true, timeoutMs: 20_000 },
-  );
+export async function refreshSessionToken(refreshToken: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await api.post<{ status: string; token: string; refreshToken?: string; user_type: AccountType }>(
+        `${BASE}/refresh`, { refreshToken },
+        { auth: false, skipAuthRefresh: true, timeoutMs: 20_000 },
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409 || error.code !== 'refresh_race' || attempt >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
 }
 
 export function registerUser(payload: UserRegisterPayload) {

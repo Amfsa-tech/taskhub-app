@@ -1,3 +1,4 @@
+import { profileNameParts } from '@/lib/profile-name';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -44,7 +45,7 @@ const COLORS = {
 export default function NinVerificationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { accountType, refreshProfile } = useAuth();
+  const { accountType, user, refreshProfile } = useAuth();
   const queryClient = useQueryClient();
   const accountQ = useVerificationStatus();
   const recordQ = useKycStatus();
@@ -141,7 +142,7 @@ export default function NinVerificationScreen() {
         const response = provider === 'qoreid' ? await initiateNinKyc() : await createDiditKycSession();
         if (provider === 'qoreid' && 'clientReference' in response.data) reference = response.data.clientReference;
         if (!mountedRef.current) return;
-        const result = await capture.launch(response.data);
+        const result = await capture.launch(response.data, { ...profileNameParts(user), email: user?.emailAddress, phoneNumber: user?.phoneNumber });
         if (!mountedRef.current) return;
         if (result === 'completed') checkResult();
         else {

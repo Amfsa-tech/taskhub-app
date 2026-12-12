@@ -39,13 +39,13 @@ async function mountAuth(sourceRole) {
   }
   const response = () => ({ accessToken: 'test-target-session', userType: returnedRole, refreshToken: 'test-refresh-session' });
   const mocks = {
-    'react-native': { Platform: { OS: 'android' } },
+    'react-native': { Platform: { OS: 'android' }, AppState: {currentState:'active',addEventListener:()=>({remove(){}})} },
     'expo-apple-authentication': {},
     '@/lib/api/client': {
       ApiError,
       getApiToken: () => activeToken,
       setApiToken(value) { activeToken = value; if (started) events.push('activate'); },
-      setAuthRefreshHandler() {},
+      setAuthRefreshHandler() {}, setAuthActivityHandler() {},
     },
     '@/lib/push': { watchPushSubscriptionId() { return () => {}; } },
     '@/lib/query-client': { queryClient: { async cancelQueries() { events.push('cancel'); }, removeQueries() { events.push('clear-cache'); } } },
@@ -53,7 +53,7 @@ async function mountAuth(sourceRole) {
     './storage': {
       async loadSession() { return stored; }, async loadRefreshToken() { return null; },
       async saveSession(session) { events.push('persist'); stored = session; },
-      async saveUser() {}, async saveTokens() {}, async clearSession() { stored = null; },
+      async saveUser() {}, async saveTokens() {}, async saveSessionActivity() {}, async clearSession() { stored = null; },
     },
     './auth-api': {
       async getProfile(role) {

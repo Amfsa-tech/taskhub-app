@@ -1,10 +1,11 @@
+import { KeyboardFormSheet } from '@/components/taskhub/keyboard-form-sheet';
 import { isIdentityRequiredError } from '@/lib/task-kyc';
 import { showTaskActionError } from '@/lib/task-identity-alert';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -71,12 +72,12 @@ export default function BankAccountScreen() {
 
   // Dropdown state
   const [showBankDrop, setShowBankDrop] = useState(false);
-  const [dropPos, setDropPos] = useState({ top: 0, left: 0, width: 0 });
-  const bankBtnRef = useRef<View>(null);
+  const [bankSearch, setBankSearch] = useState('');
 
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   const banks = banksQ.data?.data ?? [];
+  const filteredBanks = banks.filter(bank => bank.name.toLocaleLowerCase().includes(bankSearch.trim().toLocaleLowerCase()));
   const canSave = challenge ? code.length === 5 : Boolean(selectedBank) && accountNumber.trim().length === 10;
 
   const save = useMutation({
@@ -286,15 +287,10 @@ export default function BankAccountScreen() {
             {/* Bank Name Field */}
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Bank name</Text>
-              <View ref={bankBtnRef} style={styles.dropdownAnchor}>
+              <View style={styles.dropdownAnchor}>
                 <Pressable
                   style={styles.dropdownBtn}
-                  onPress={() => {
-                    bankBtnRef.current?.measureInWindow((x, y, w, h) => {
-                      setDropPos({ top: y + h + 4, left: x, width: w });
-                      setShowBankDrop(true);
-                    });
-                  }}>
+                  onPress={() => { setBankSearch(''); setShowBankDrop(true); }}>
                   <Text style={[styles.dropdownBtnText, !selectedBank && styles.placeholderText]}>
                     {selectedBank?.name ||
                       (banksQ.isLoading ? 'Loading banks…' : 'Select your bank')}
@@ -367,34 +363,18 @@ export default function BankAccountScreen() {
       )}
 
       {/* Bank Dropdown Modal */}
-      <Modal
-        visible={showBankDrop}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowBankDrop(false)}>
-        <Pressable style={styles.dropBackdrop} onPress={() => setShowBankDrop(false)} />
-        <View style={[styles.dropdownList, { top: dropPos.top, left: dropPos.left, width: dropPos.width }]}>
-          <ScrollView style={{ maxHeight: 240 }}>
-            {banks.map((bank, idx) => (
-              <Pressable
-                key={bank.code}
-                style={[styles.dropItem, idx < banks.length - 1 && styles.dropItemBorder]}
-                onPress={() => {
-                  setSelectedBank(bank);
-                  setShowBankDrop(false);
-                }}>
-                <Text
-                  style={[
-                    styles.dropItemText,
-                    selectedBank?.code === bank.code && styles.dropItemTextActive,
-                  ]}>
-                  {bank.name}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      </Modal>
+      <KeyboardFormSheet visible={showBankDrop} onClose={() => { setShowBankDrop(false); setBankSearch(''); }}>
+        <Text style={styles.headerTitle}>Select your bank</Text>
+        <TextInput accessibilityLabel="Search banks" placeholder="Search bank name" value={bankSearch} onChangeText={setBankSearch}
+          autoCorrect={false} autoCapitalize="none" style={styles.input} />
+        {banksQ.isLoading ? <ActivityIndicator color={COLORS.brand} /> : banksQ.isError ?
+          <Pressable onPress={() => void banksQ.refetch()}><Text style={styles.dropItemTextActive}>Could not load banks. Tap to retry.</Text></Pressable> :
+          filteredBanks.length === 0 ? <Text style={styles.dropItemText}>No banks match your search.</Text> :
+          filteredBanks.map(bank => <Pressable key={bank.code} accessibilityRole="button" style={styles.dropItem}
+            onPress={() => { setSelectedBank(bank); setShowBankDrop(false); setBankSearch(''); }}>
+            <Text style={[styles.dropItemText, selectedBank?.code === bank.code && styles.dropItemTextActive]}>{bank.name}</Text>
+          </Pressable>)}
+      </KeyboardFormSheet>
 
       {/* Success Modal */}
       <Modal visible={showSuccessModal} transparent animationType="fade">

@@ -22,7 +22,7 @@ import {
 import { useAuth } from '@/lib/auth/auth-context';
 import { confirmWalletFundingBiometrics } from '@/lib/auth/biometrics';
 import { formatNaira, formatShortDate } from '@/lib/api/tasks';
-import { initializeFunding, verifyFunding, type WalletTransaction } from '@/lib/api/wallet';
+import { initializeFunding, verifyFunding, transactionStatus, type WalletTransaction } from '@/lib/api/wallet';
 import { STELLAR_WALLET_ENABLED } from '@/lib/config';
 import { fundingReferenceFromUrl, fundingReturnReference } from '@/lib/wallet-payment-return';
 
@@ -46,6 +46,7 @@ type PendingFunding = {
   authorizationUrl: string;
   amount: number;
   initiatedAt: string;
+  restored?: boolean;
   accountKey?: string;
 };
 
@@ -69,7 +70,7 @@ function TransactionRow({ tx }: { tx: WalletTransaction }) {
           {statusNote(tx)}
         </Text>
       </View>
-      <Text style={[styles.txAmount, { color: credit ? COLORS.credit : COLORS.textPrimary }]}>
+      <Text style={[styles.txAmount, { color: transactionStatus(tx).color }]}>
         {credit ? '+' : '-'}
         {formatNaira(tx.amount)}
       </Text>
@@ -162,7 +163,7 @@ export default function WalletScreen() {
 
     AsyncStorage.getItem(pendingKey)
       .then((stored) => {
-        if (!cancelled && stored) setPendingFunding({ ...JSON.parse(stored), accountKey: pendingKey } as PendingFunding);
+        if (!cancelled && stored) setPendingFunding({ ...JSON.parse(stored), accountKey: pendingKey, restored: true } as PendingFunding);
       })
       .catch(() => {
         // A storage failure must not make the wallet unusable.
@@ -238,6 +239,17 @@ export default function WalletScreen() {
     },
     [pendingKey, queryClient],
   );
+
+  const restoredCheck = useRef(new Set<string>());
+  // Resolve a saved checkout on entry too, including a wallet opened from push.
+  // Background AppState events alone miss an already-active app and cold starts.
+  useEffect(() => {
+    if (!pendingFunding?.restored || isTasker) return;
+    const key = `${pendingKey}:${pendingFunding.reference}`;
+    if (restoredCheck.current.has(key)) return;
+    restoredCheck.current.add(key);
+    void checkFundingStatus(pendingFunding, false);
+  }, [pendingFunding, isTasker, checkFundingStatus, pendingKey]);
 
   useEffect(() => {
     if (!pendingFunding || isTasker) return;
@@ -434,6 +446,21 @@ export default function WalletScreen() {
                 .catch((error) => Alert.alert('Could not open TaskHub', error instanceof Error ? error.message : 'Please try again.'))}>
               <Text style={styles.pendingSecondaryLabel}>Check payment on the website</Text>
             </Pressable>
+            <Pressable accessibilityRole="button" onPress={async () => {
+              const key = pendingKey;
+              const account = fundingAccountRef.current;
+              if (!key) return;
+              try {
+                await AsyncStorage.removeItem(key);
+                if (fundingAccountRef.current === account) {
+                  checkVersionRef.current += 1;
+                  checkingRef.current = false;
+                  setCheckingFunding(false);
+                  setPendingFunding(null);
+                }
+              } catch { Alert.alert('Could not dismiss reminder', 'Please try again.'); }
+            }}><Text style={styles.pendingCopy}>Dismiss checkout reminder</Text></Pressable>
+            <Text style={styles.pendingCopy}>Dismissing this reminder does not cancel a payment. Its status stays in transaction history.</Text>
           </View>
         ) : null}
 

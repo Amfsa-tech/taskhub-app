@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 const require=createRequire(import.meta.url);
 function load(mocks={},platform='ios') {
+ const helper={exports:{}};new Function('module','exports',ts.transpileModule(readFileSync('lib/qoreid-input.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(helper,helper.exports);
+ mocks={'@/lib/qoreid-input':helper.exports,...mocks};
  const code=ts.transpileModule(readFileSync('lib/native-kyc.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const module={exports:{}};
  new Function('require','module','exports',code)(name=>name==='react-native'?{Platform:{OS:platform}}:name in mocks?mocks[name]:(()=>{throw Error('Native module missing')})(),module,module.exports);

@@ -1,3 +1,4 @@
+import { qoreidPhone, qoreidSessionToken, QOREID_REQUEST_ERROR } from '@/lib/qoreid-input';
 import { Platform } from 'react-native';
 import type { NinKycSession } from './api/kyc';
 
@@ -39,14 +40,14 @@ export function prepareNativeKyc(provider: KycProvider) {
   let cleanup = () => {};
   return {
     dispose: () => cleanup(),
-    async launch(session: NativeSession): Promise<CaptureResult> {
+    async launch(session: NativeSession, applicant?: { firstName?: string; lastName?: string; email?: string; phoneNumber?: string }): Promise<CaptureResult> {
       if (didit) {
         const result = await didit.startVerification(diditSessionToken(session), { loggingEnabled: false, closeOnComplete: true });
         if (result.type === 'failed') throw new Error('Identity capture could not finish. Check your connection and camera permissions, then try again.');
         return result.type === 'completed' ? 'completed' : 'cancelled';
       }
       const input = session as NinKycSession;
-      if (!input.sdkSessionToken?.trim()) throw new Error('Verification could not prepare a secure session. Please try again.');
+      const sessionToken = qoreidSessionToken(input);
       return new Promise((resolve, reject) => {
         let settled = false;
         let unsubscribe = () => {};
@@ -59,7 +60,7 @@ export function prepareNativeKyc(provider: KycProvider) {
           if (error) reject(error); else resolve(result ?? 'cancelled');
         };
         cleanup = () => finish('cancelled');
-        const preparationMs = Math.min(180_000, Math.max(30_000, input.preparationTimeoutMs ?? 90_000));
+        const preparationMs = Math.min(180_000, Math.max(30_000, typeof input.preparationTimeoutMs === 'number' && Number.isFinite(input.preparationTimeoutMs) ? input.preparationTimeoutMs : 90_000));
         timer = setTimeout(() => finish(undefined, new Error('Verification timed out during preparation. Please try again.')), preparationMs);
         try {
           unsubscribe = qore!.events((event) => {
@@ -75,10 +76,13 @@ export function prepareNativeKyc(provider: KycProvider) {
             else if (event.event === 'SUCCESS_RESULT') finish('completed');
             else if (event.event === 'ERROR_RESULT') {
               if (/cancel|abandon/i.test(event.code ?? '')) finish('cancelled');
-              else finish(undefined, new Error('NIN capture could not finish. Check your connection and camera permissions, then try again.'));
+              else finish(undefined, new Error(/request data|session|token/i.test(`${event.message || ''} ${event.code || ''}`) ? QOREID_REQUEST_ERROR : 'NIN capture could not finish. Check your connection and camera permissions, then try again.'));
             }
           });
-          qore!.launch({ sessionToken: input.sdkSessionToken });
+          qore!.launch({ sessionToken, ...(applicant ? { applicantData: {
+            firstName: applicant.firstName?.trim(), lastName: applicant.lastName?.trim(),
+            email: applicant.email?.trim(), phoneNumber: qoreidPhone(applicant.phoneNumber),
+          } } : {}) });
         } catch { finish(undefined, new Error('The identity verification SDK could not open. Please try again.')); }
       });
     },

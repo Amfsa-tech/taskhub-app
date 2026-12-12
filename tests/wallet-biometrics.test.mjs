@@ -388,3 +388,16 @@ test('a return link arriving together with an account switch cannot verify the p
   assert.deepEqual(f.verifiedReferences, []);
   await f.close();
 });
+
+
+test('dismissing a checkout reminder removes only the saved shortcut and keeps the wallet usable', async () => {
+  const f=await walletFixture('android');
+  try {
+    await f.submit(2000);
+    const button=f.tree.root.findAllByType('Pressable').find(node=>node.findAllByType('Text').some(text=>text.children.join('')==='Dismiss checkout reminder'));
+    assert.ok(button);await act(async()=>button.props.onPress());
+    assert.equal(f.storage.size,0);
+    assert.equal(f.tree.root.findAllByType('Text').some(text=>text.children.join('')==='Payment awaiting confirmation'),false);
+    assert.equal(f.calls.filter(value=>Array.isArray(value) && value[0]==='initialize').length,1);
+  } finally {await f.close();}
+});

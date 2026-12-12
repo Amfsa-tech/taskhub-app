@@ -16,15 +16,15 @@ async function sessionFixture() {
   let activeToken, auth, finishRegistration;
   const pending = new Promise(resolve => { finishRegistration = resolve; });
   const mocks = {
-    'react-native': { Platform: { OS: 'ios' } },
+    'react-native': { Platform: { OS: 'ios' }, AppState: { currentState: 'active', addEventListener: () => ({remove(){}}) } },
     'expo-apple-authentication': { addRevokeListener: () => ({ remove() {} }) },
-    '@/lib/api/client': { ApiError: Error, getApiToken: () => activeToken, setApiToken: value => { activeToken = value; }, setAuthRefreshHandler() {} },
+    '@/lib/api/client': { ApiError: Error, getApiToken: () => activeToken, setApiToken: value => { activeToken = value; }, setAuthRefreshHandler() {}, setAuthActivityHandler() {} },
     '@/lib/push': { watchPushSubscriptionId(callback) { const observer = { callback, stopped: false }; observers.push(observer); return () => { observer.stopped = true; }; } },
     '@/lib/query-client': { queryClient: { removeQueries() {}, async cancelQueries() {} } },
     './apple': {}, './google': {}, './biometrics': {}, './role-session': {},
     './storage': {
       async loadSession() { return stored; }, async loadRefreshToken() { return null; },
-      async saveSession(value) { stored = value; }, async saveUser() {}, async saveTokens() {}, async clearSession() { stored = null; },
+      async saveSession(value) { stored = value; }, async saveUser() {}, async saveTokens() {}, async saveSessionActivity() {}, async clearSession() { stored = null; },
     },
     './auth-api': {
       async getProfile() { return { user: stored.user }; },

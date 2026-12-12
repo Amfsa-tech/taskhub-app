@@ -17,7 +17,8 @@ import ShieldCheck from '@/assets/icons/shield-check.svg';
 import { ScreenHeader } from '@/components/taskhub/screen-header';
 import { useQuery } from '@tanstack/react-query';
 import { formatLongDate, formatNaira } from '@/lib/api/tasks';
-import { formatBalance } from '@/lib/money';
+import { receiptPresentation, taskReceiptReference } from '@/lib/receipt-presentation';
+import { useAuth } from '@/lib/auth/auth-context';
 import { getTransactionReceipt } from '@/lib/api/wallet';
 
 const COLORS = {
@@ -39,16 +40,19 @@ const COLORS = {
 export default function ReceiptScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, context } = useLocalSearchParams<{ id?: string; context?: string }>();
+  const { accountType, user } = useAuth();
+  const receiptId = taskReceiptReference(id || '', context === 'task');
   const [copied, setCopied] = useState(false);
 
   const receiptQ = useQuery({
-    queryKey: ['wallet', 'receipt', id],
-    queryFn: ({ signal }) => getTransactionReceipt(id!, signal),
-    enabled: Boolean(id),
+    queryKey: ['wallet', 'receipt', accountType, user?._id, receiptId],
+    queryFn: ({ signal }) => getTransactionReceipt(receiptId, signal),
+    enabled: Boolean(receiptId && user?._id),
   });
   const receipt = receiptQ.data?.data;
   const reference = receipt?.receiptNo ?? '';
+  const display = receipt ? receiptPresentation(receipt) : null;
 
   const handleCopy = () => {
     try {
@@ -106,7 +110,8 @@ export default function ReceiptScreen() {
         {/* Top Header Section */}
         <View style={styles.topSection}>
           <Text style={[styles.statusText, receipt.status === 'failed' && { color: COLORS.error }, receipt.status === 'pending' && { color: COLORS.warning }]}>{receipt.status}</Text>
-          <Text style={styles.amountText}>{formatNaira(receipt.amount)}</Text>
+          <Text style={styles.label}>{display?.amountLabel}</Text>
+          <Text style={styles.amountText}>{formatNaira(display?.amount ?? receipt.amount)}</Text>
           <Text style={styles.dateText}>{formatLongDate(receipt.date)}</Text>
         </View>
 
@@ -132,18 +137,10 @@ export default function ReceiptScreen() {
             <Text style={styles.label}>Processed</Text>
             <Text style={styles.value}>{formatLongDate(receipt.date)}</Text>
           </View>
-          {(receipt.paymentMethod || receipt.provider) ? <View style={styles.row}>
+          {display?.method ? <View style={styles.row}>
             <Text style={styles.label}>Payment Method</Text>
-            <Text style={styles.value}>{receipt.paymentMethod || receipt.provider}</Text>
+            <Text style={styles.value}>{display?.method}</Text>
           </View> : null}
-          <View style={styles.row}>
-            <Text style={styles.label}>Balance before</Text>
-            <Text style={styles.value}>{formatBalance(receipt.previousBalance, receipt.previousBalanceKobo)}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Balance after</Text>
-            <Text style={styles.value}>{formatBalance(receipt.balanceAfter, receipt.balanceAfterKobo)}</Text>
-          </View>
           {receipt.platformFee != null && (
             <View style={styles.row}>
               <Text style={styles.label}>Platform Fee</Text>

@@ -1,4 +1,4 @@
-export type DeadlineTask = { status: string; deadline?: string | null; closedAt?: string | null; serverStatus?: string; biddingClosed?: boolean; bidSelectionEndsAt?: string | null };
+export type DeadlineTask = { _id?: string; isDemo?: boolean; isMock?: boolean; status: string; deadline?: string | null; closedAt?: string | null; serverStatus?: string; biddingClosed?: boolean; bidSelectionEndsAt?: string | null };
 
 /** Date-only deadlines end at midnight in Nigeria, not the device timezone. */
 export function taskDeadlineAt(value?: string | null): number {
@@ -17,7 +17,7 @@ export function taskDeadlinePassed(task: DeadlineTask, now = Date.now()): boolea
 }
 
 export function taskIsAvailable(task: DeadlineTask, now = Date.now()): boolean {
-  return task.status === 'open' && task.biddingClosed !== true && !taskDeadlinePassed(task, now);
+  return !isHiddenTaskListing(task) && task.status === 'open' && task.biddingClosed !== true && !taskDeadlinePassed(task, now);
 }
 
 export function withTaskDeadline<T extends DeadlineTask>(task: T, now = Date.now()): T {
@@ -78,4 +78,15 @@ export function nextTaskExpiryDelay(data: unknown, now = Date.now()): number | f
   };
   visit(data);
   return Number.isFinite(next) ? Math.min(next, 2_147_483_647) : false;
+}
+
+// Explicitly quarantined legacy listings reported by the product owner. Never
+// match by title, description, price or date: genuine tasks may share those.
+const hiddenLegacyListings = new Set([
+  '6a73dc8a87bf0cb149b748bb',
+  '6a73db5287bf0cb149b7483a',
+  '6a73daae87bf0cb149b74797',
+]);
+export function isHiddenTaskListing(task: { _id?: string; isDemo?: boolean; isMock?: boolean }) {
+  return hiddenLegacyListings.has(task._id || '') || task.isDemo === true || task.isMock === true;
 }

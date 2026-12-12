@@ -5,6 +5,7 @@
 // (the small object returned by login) — never a full profile blob.
 
 import * as SecureStore from 'expo-secure-store';
+import { sessionInactiveSince } from './session-inactivity';
 
 import type { AccountType, AuthUser } from './types';
 import { supportIdentity } from '@/lib/support-context';
@@ -13,6 +14,18 @@ const TOKEN_KEY = 'taskhub.auth.token';
 const REFRESH_TOKEN_KEY = 'taskhub.auth.refresh-token';
 const TYPE_KEY = 'taskhub.auth.type';
 const USER_KEY = 'taskhub.auth.user';
+const ACTIVITY_KEY = 'taskhub.auth.last-active';
+let sessionWrites: Promise<unknown> = Promise.resolve();
+
+function persistSession<T>(write: () => Promise<T>): Promise<T> {
+  const next = sessionWrites.catch(() => {}).then(write);
+  sessionWrites = next;
+  return next;
+}
+
+export async function saveSessionActivity(): Promise<void> {
+  await SecureStore.setItemAsync(ACTIVITY_KEY, String(Date.now()));
+}
 
 export interface StoredSession {
   token: string;
@@ -40,16 +53,17 @@ function minimalUser(user: AuthUser): Partial<AuthUser> {
 }
 
 export async function saveSession(session: StoredSession): Promise<void> {
-  await Promise.all([
+  await persistSession(() => Promise.all([
     SecureStore.setItemAsync(TOKEN_KEY, session.token),
     session.refreshToken
       ? SecureStore.setItemAsync(REFRESH_TOKEN_KEY, session.refreshToken)
       : SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
     SecureStore.setItemAsync(TYPE_KEY, session.accountType),
+    saveSessionActivity(),
     session.user
       ? SecureStore.setItemAsync(USER_KEY, JSON.stringify(minimalUser(session.user)))
       : SecureStore.deleteItemAsync(USER_KEY),
-  ]);
+  ]).then(() => {}));
 }
 
 export async function saveUser(user: AuthUser): Promise<void> {
@@ -58,16 +72,20 @@ export async function saveUser(user: AuthUser): Promise<void> {
 
 /** Persist just a renewed token, leaving account type and user untouched. */
 export async function saveToken(token: string): Promise<void> {
-  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  await persistSession(() => SecureStore.setItemAsync(TOKEN_KEY, token));
 }
 
-export async function saveTokens(token: string, refreshToken?: string): Promise<void> {
-  await Promise.all([
-    SecureStore.setItemAsync(TOKEN_KEY, token),
-    refreshToken
-      ? SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken)
-      : Promise.resolve(),
-  ]);
+export async function saveTokens(token: string, refreshToken?: string, expectedToken?: string | null): Promise<boolean> {
+  return persistSession(async () => {
+    if (expectedToken !== undefined && await SecureStore.getItemAsync(TOKEN_KEY) !== expectedToken) return false;
+    await Promise.all([
+      SecureStore.setItemAsync(TOKEN_KEY, token),
+      refreshToken
+        ? SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken)
+        : Promise.resolve(),
+    ]);
+    return true;
+  });
 }
 
 export async function loadRefreshToken(): Promise<string | null> {
@@ -75,6 +93,11 @@ export async function loadRefreshToken(): Promise<string | null> {
 }
 
 export async function loadSession(): Promise<StoredSession | null> {
+  await sessionWrites.catch(() => {});
+  if (sessionInactiveSince(await SecureStore.getItemAsync(ACTIVITY_KEY))) {
+    await clearSession();
+    return null;
+  }
   const [token, refreshToken, accountType, userJson] = await Promise.all([
     SecureStore.getItemAsync(TOKEN_KEY),
     SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
@@ -97,10 +120,11 @@ export async function loadSession(): Promise<StoredSession | null> {
 }
 
 export async function clearSession(): Promise<void> {
-  await Promise.all([
+  await persistSession(() => Promise.all([
     SecureStore.deleteItemAsync(TOKEN_KEY),
     SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
     SecureStore.deleteItemAsync(TYPE_KEY),
     SecureStore.deleteItemAsync(USER_KEY),
-  ]);
+    SecureStore.deleteItemAsync(ACTIVITY_KEY),
+  ]).then(() => {}));
 }

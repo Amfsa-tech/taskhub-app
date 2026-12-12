@@ -685,3 +685,15 @@ Tasker profile first name, last name and date of birth are read-only, with a Con
 ### Native push notifications
 - Expo notifications use the phone's standard permission request after authentication. Do not add registration confirmations, testing dialogs or custom confirmation buttons.
 - Foreground notifications use the platform banner and sound. Taps open the related task, conversation, wallet or verification screen after navigation/authentication is ready.
+
+
+### Keyboard-safe task forms and bank search
+
+Files: `components/taskhub/keyboard-form-sheet.tsx`, `app/report-issue.tsx`, `app/bank-account.tsx`
+Last updated: 2026-12-12
+
+- Reuse white sheets with 24-point top corners, 20-point padding and purple text actions. Keep a visible Close action and a Hide keyboard action above scrollable form content.
+- Work notes use Geist Regular, 16-point text, 23-point line height, normal letter spacing, left and top alignment, a gray 1-point border and 12-point corners. Code/OTP typography must never be reused for prose.
+- Sheet controls scroll within the space above the keyboard. Keep complaint submission inside the keyboard-aware scroll area rather than in an obscured footer.
+- Bank selection uses a labeled search field, real bank names, an explicit empty result and a retry state. Selecting a bank clears the search and retains the actual bank code.
+- Transaction amount colours follow status: pending amber, success green and failed red. Debit/credit signs retain their financial meaning. Receipt balance snapshots are omitted; a completed task selects its actual payout receipt and labels internal settlement as Task escrow.

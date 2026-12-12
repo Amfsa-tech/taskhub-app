@@ -1,3 +1,4 @@
+import { KeyboardFormSheet, workNoteStyle } from '@/components/taskhub/keyboard-form-sheet';
 import { showTaskActionError } from '@/lib/task-identity-alert';
 import { taskIsAvailable } from '@/lib/task-deadline';
 import { TaskFilters } from '@/components/taskhub/task-filters';
@@ -164,7 +165,7 @@ export default function TasksScreen({ history = false }: { history?: boolean } =
         {historyQueries.some(query => query.isLoading) && !historyTasks.length ? <StateView mode="loading" /> : historyQueries.some(query => query.isError) && !historyTasks.length ? <StateView mode="error" onRetry={refreshHistory} /> : !filteredHistory.length ? <StateView mode="empty" emptyText={hasTaskFilters(filters) ? 'No tasks match these filters. Clear filters to see your history.' : 'Completed, closed and cancelled tasks will appear here.'} /> : filteredHistory.map(task => {
           if (task.status === 'completed') {
             const card = taskToCompletedCard(task);
-            return <CompletedTaskCard key={task._id} task={card} onPress={() => openTask(task._id)} onHireAgain={() => setHireTaskerName(card.tasker.name)} onLeaveReview={() => setReviewTask({ id: task._id, taskerName: card.tasker.name, taskerAvatar: card.tasker.avatar })} onReceipt={() => router.push({ pathname: '/receipt', params: { id: task._id } })} />;
+            return <CompletedTaskCard key={task._id} task={card} onPress={() => openTask(task._id)} onHireAgain={() => setHireTaskerName(card.tasker.name)} onLeaveReview={() => setReviewTask({ id: task._id, taskerName: card.tasker.name, taskerAvatar: card.tasker.avatar })} onReceipt={() => router.push({ pathname: '/receipt', params: { id: task._id, context: 'task' } })} />;
           }
           return <View key={task._id} style={{ gap: 6 }}><Text style={task.status === 'cancelled' ? styles.cancelledBadge : filterStyles.closedLabel}>{task.status === 'cancelled' ? 'Cancelled' : 'Closed'}</Text><TaskCard task={taskToCard(task)} onPress={() => openTask(task._id)} />{task.status === 'cancelled' && <Text style={styles.cancelledReason}>Reason: {task.cancellationReason?.trim() || 'No reason provided'}</Text>}</View>;
         })}
@@ -1419,7 +1420,7 @@ function TaskerJobsView({ insets, router, history }: { insets: any; router: any;
                   <Text style={styles.btnSecondaryText}>Rate client</Text>
                 </Pressable>
               )}
-              <Pressable style={[styles.btn, styles.btnReceipt]} onPress={() => router.push({ pathname: '/receipt', params: { id: job.taskId } })}>
+              <Pressable style={[styles.btn, styles.btnReceipt]} onPress={() => router.push({ pathname: '/receipt', params: { id: job.taskId, context: 'task' } })}>
                 <Text style={styles.btnReceiptText}>View Receipt</Text>
               </Pressable>
             </View>
@@ -1446,7 +1447,7 @@ function TaskerJobsView({ insets, router, history }: { insets: any; router: any;
                   <Text style={styles.btnSecondaryText}>Rate client</Text>
                 </Pressable>
               )}
-              <Pressable style={[styles.btn, styles.btnReceipt]} onPress={() => router.push({ pathname: '/receipt', params: { id: job.taskId } })}>
+              <Pressable style={[styles.btn, styles.btnReceipt]} onPress={() => router.push({ pathname: '/receipt', params: { id: job.taskId, context: 'task' } })}>
                 <Text style={styles.btnReceiptText}>View Receipt</Text>
               </Pressable>
             </View>
@@ -1674,9 +1675,7 @@ function TaskerJobsView({ insets, router, history }: { insets: any; router: any;
       </Modal>
 
       {/* Update Completion Bottom Sheet (Tasker Only) */}
-      <Modal visible={completionSheetVisible && selectedJob !== null} transparent animationType="slide" onRequestClose={() => setCompletionSheetVisible(false)}>
-        <Pressable style={styles.sheetBackdrop} onPress={() => setCompletionSheetVisible(false)}>
-          <Pressable style={[styles.bottomSheet, { paddingBottom: insets.bottom + 16 }]} onPress={() => { }}>
+      <KeyboardFormSheet visible={completionSheetVisible && selectedJob !== null} onClose={() => setCompletionSheetVisible(false)}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>Submit Completed Work</Text>
             <Text style={styles.sheetSubtitle}>
@@ -1691,13 +1690,15 @@ function TaskerJobsView({ insets, router, history }: { insets: any; router: any;
             </View>
 
             <TextInput
-              style={styles.codeInput}
+              style={workNoteStyle}
               value={completionNote}
               onChangeText={setCompletionNote}
               placeholder="What did you complete?"
               placeholderTextColor="#9a9ab0"
               multiline
               maxLength={1000}
+              accessibilityLabel="Completed work details"
+              textAlignVertical="top"
               autoFocus
             />
 
@@ -1729,9 +1730,7 @@ function TaskerJobsView({ insets, router, history }: { insets: any; router: any;
               }}>
               <Text style={styles.btnNotYetText}>Not Yet</Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </KeyboardFormSheet>
 
       {/* Request Sent Dialog (Tasker Only) */}
       <Modal visible={requestSentVisible} transparent animationType="fade" onRequestClose={() => setRequestSentVisible(false)}>

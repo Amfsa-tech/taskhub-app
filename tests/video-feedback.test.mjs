@@ -35,6 +35,7 @@ function harness() {
   const alerts = [];
   const routes = [];
   const storage = new Map();
+  let fundingStatus = 'pending';
   const auth = { accountType: 'user', user: { _id: 'test-user', fullName: 'Test Person', emailAddress: 'test@example.invalid', isEmailVerified: true } };
   let rejectLink = false;
   let pathname = '/wallet';
@@ -61,7 +62,7 @@ function harness() {
     '@/lib/api/queries': { useNotifications: () => ({}), useNearbyTaskers: () => ({}), useCategories: () => categoriesQuery,
       useWalletBalance: () => balanceQuery, useWalletTransactions: () => balanceQuery, useTaskerBalance: () => balanceQuery, useTaskerTransactions: () => balanceQuery },
     '@/lib/api/tasks': { formatNaira: value => `N${value}`, formatShortDate: () => '', formatRelativeTime: () => '', locationLabel: () => '' },
-    '@/lib/api/wallet': { verifyFunding: async () => ({ data: { transactionStatus: 'failed' } }) },
+    '@/lib/api/wallet': { verifyFunding: async () => ({ data: { transactionStatus: fundingStatus } }) },
     '@/lib/config': { STELLAR_WALLET_ENABLED: false },
     '@/components/taskhub/recent-tasks': { RecentTasks: () => null },
     '@/components/taskhub/tasker-profile-progress-card': { TaskerProfileProgressCard: () => null },
@@ -70,7 +71,7 @@ function harness() {
     '@/components/taskhub/fund-wallet-modal': { FundWalletModal: () => null },
   };
   const cache = new Map();
-  return { links, alerts, routes, storage, auth, setPathname: value => { pathname = value; }, categories, categoriesQuery, balanceQuery, router, load: file => load(file, mocks, cache), failLink: value => { rejectLink = value; } };
+  return { links, alerts, routes, storage, setFundingStatus: status => {fundingStatus=status}, auth, setPathname: value => { pathname = value; }, categories, categoriesQuery, balanceQuery, router, load: file => load(file, mocks, cache), failLink: value => { rejectLink = value; } };
 }
 
 test('support chooser routes Chat with Us to WhatsApp and Call Us to the dialer, with retry and payment context', async () => {
@@ -165,6 +166,7 @@ test('failed wallet payment offers the same support chooser with the original re
   await act(async () => { renderer = create(React.createElement(Wallet)); });
   const check = renderer.root.findAllByType('Pressable').find(node => node.findAllByType('Text').some(text => text.props.children === 'Check payment status'));
   assert.ok(check);
+  h.setFundingStatus('failed');
   await act(async () => { await check.props.onPress(); });
   const alert = h.alerts.find(item => item[0] === 'Payment not completed');
   assert.ok(alert);
