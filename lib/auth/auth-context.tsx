@@ -18,9 +18,9 @@ import {
   type ReactNode,
 } from 'react';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { ApiError, getApiToken, setApiToken, setAuthRefreshHandler } from '@/lib/api/client';
+import { ApiError, getApiToken, setApiToken, setAuthRefreshHandler, setAuthActivityHandler } from '@/lib/api/client';
 import { watchPushSubscriptionId } from '@/lib/push';
 import { queryClient } from '@/lib/query-client';
 import {
@@ -47,6 +47,7 @@ import {
   saveSession,
   saveTokens,
   saveUser,
+  saveSessionActivity,
 } from './storage';
 import type { AccountType, AppleProfile, AuthUser, GoogleCompleteSignupPayload, GoogleProfile, LinkedRolePayload, LoginPayload, SocialCompleteSignupPayload } from './types';
 import type { SwitchModeResponse } from './auth-api';
@@ -114,6 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const profileSession = useRef(0);
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = token;
+  const pushTokenRef = useRef<string | undefined>(undefined);
+  const pushVersionRef = useRef(0);
+  const pendingPushRegistration = useRef<Promise<unknown> | null>(null);
   const accountTypeRef = useRef<AccountType | null>(null);
   accountTypeRef.current = accountType;
 
@@ -134,19 +138,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, []);
 
-  // Whenever a session is active, hand the device's OneSignal subscription id
-  // to the backend (it may arrive late — first grant of the permission prompt —
-  // hence the watcher rather than a one-shot read). Covers every sign-in path
-  // plus the bootstrap restore.
+  // Keep device registration scoped to the exact account/session that started it.
   useEffect(() => {
+    const version = ++pushVersionRef.current;
     if (!token || !accountType) return;
-    const stop = watchPushSubscriptionId((id) => {
-      updateNotificationId(accountType, id).catch(() => {
-        // Non-blocking: a failed registration never interrupts the session;
-        // the next launch retries.
-      });
+    const stop = watchPushSubscriptionId((expoToken) => {
+      if (version !== pushVersionRef.current) return;
+      pushTokenRef.current = expoToken;
+      const previous = pendingPushRegistration.current ?? Promise.resolve();
+      pendingPushRegistration.current = previous.catch(() => {}).then(() => {
+        if (version !== pushVersionRef.current) return;
+        return updateNotificationId(accountType, expoToken, token, Platform.OS);
+      }).catch(() => {});
     });
-    return stop;
+    return () => { if (version === pushVersionRef.current) pushVersionRef.current += 1; stop(); };
   }, [token, accountType]);
 
   const applySession = useCallback(
@@ -161,15 +166,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const renewAccessToken = useCallback(async (): Promise<string | null> => {
+    const originatingToken = getApiToken();
     const storedRefreshToken = await loadRefreshToken();
     if (!storedRefreshToken) return null;
     try {
       const refreshed = await refreshSessionToken(storedRefreshToken);
-      setApiToken(refreshed.token);
+      if (getApiToken() !== originatingToken) return null;
+      // Keep the successor refresh credential durable before exposing the new
+      // access token, so a restart cannot reuse the old refresh credential.
+      const saved = await saveTokens(refreshed.token, refreshed.refreshToken, originatingToken);
+      if (saved === false || getApiToken() !== originatingToken) return null;
+      setApiToken(refreshed.token, true);
       setToken(refreshed.token);
-      await saveTokens(refreshed.token, refreshed.refreshToken);
+      tokenRef.current = refreshed.token;
       return refreshed.token;
     } catch (error) {
+      if (getApiToken() !== originatingToken) return null;
       if (error instanceof ApiError && error.isUnauthorized) {
         await clearSession();
         setApiToken(null);
@@ -181,6 +193,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       throw error;
     }
+  }, []);
+
+  useEffect(() => {
+    let lastSaved = 0;
+    const activity = () => {
+      if (!getApiToken() || AppState.currentState !== 'active' || Date.now() - lastSaved < 60_000) return;
+      lastSaved = Date.now();
+      void saveSessionActivity().catch(() => {});
+    };
+    setAuthActivityHandler(activity);
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') activity(); });
+    return () => { listener.remove(); setAuthActivityHandler(null); };
   }, []);
 
   useEffect(() => {
@@ -197,6 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const session = await loadSession();
         if (cancelled || !session) return;
         applySession(session.accountType, session.token, session.user);
+        await saveSessionActivity();
 
         // Refresh the full profile in the background; ignore transient failures.
         try {
@@ -207,7 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (err) {
           // A 401 means the stored token is no longer valid — clear it.
-          if (err instanceof ApiError && err.isUnauthorized && !err.afterSuccessfulRefresh && !cancelled) {
+          if (err instanceof ApiError && err.isUnauthorized && !err.afterSuccessfulRefresh && !cancelled && getApiToken() === session.token) {
             await clearSession();
             setApiToken(null);
             setToken(null);
@@ -345,12 +370,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    pushVersionRef.current += 1;
+    await pendingPushRegistration.current;
     // Best-effort server logout. Local credentials are cleared regardless.
     try {
       // Detach this device from push first, while the token still works —
       // otherwise notifications keep arriving for the signed-out account.
-      if (tokenRef.current && accountTypeRef.current) {
-        await removeNotificationId(accountTypeRef.current);
+      if (tokenRef.current && accountTypeRef.current && pushTokenRef.current) {
+        await removeNotificationId(accountTypeRef.current, pushTokenRef.current, tokenRef.current);
       }
     } catch {
       // ignore — push detach is best-effort
@@ -360,6 +387,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore — proceed with local clear regardless
     }
+    pushTokenRef.current = undefined;
     await clearSession();
     setApiToken(null);
     setToken(null);

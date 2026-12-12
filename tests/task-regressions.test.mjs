@@ -49,7 +49,7 @@ test('profile sharing describes real services, omits raw IDs and em dashes from 
 });
 test('nudge sends one real chat reminder, reports failure, and never fabricates success or changes task status',async()=>{
  const calls=[];const state={task:{_id:'task-1',status:'assigned',title:'Write content'},fail:false};
- const native=path.basename(root)==='taskhub-app';
+ const native=JSON.parse(readFileSync(path.join(root,'package.json'),'utf8')).name==='taskhub-app';
  const getTask=async()=>native?{task:state.task}:state.task;
  const create=async data=>{calls.push(['conversation',data]);return native?{conversation:{_id:'chat-1'}}:{_id:'chat-1'};};
  const send=async(id,text)=>{calls.push(['message',id,typeof text==='string'?text:text.get('text')]);if(state.fail)throw Error('Please slow down');};
@@ -81,7 +81,7 @@ test('native timeline checks acceptance and payment even when optional event tim
 });
 
 test('history pagination retains older submitted work rather than depending on notifications or a recent-post limit',async()=>{
- const native=path.basename(root)==='taskhub-app';const calls=[];
+ const native=JSON.parse(readFileSync(path.join(root,'package.json'),'utf8')).name==='taskhub-app';const calls=[];
  const request=async(url)=>{calls.push(url);const parsed=new URL(url,'https://example.invalid'),status=parsed.searchParams.get('status')||'awaiting-confirmation',page=Number(parsed.searchParams.get('page')||1);return{tasks:[{_id:`${status}-${page}`,status,title:page===2?'Older submitted work':'Recent work'}],totalPages:2,currentPage:page};};
  const module=load('lib/api/tasks.ts',{'./client':{api:{get:request}},'@/lib/api':{apiData:request}});
  const tasks=native?(await module.getUserTasks({status:'awaiting-confirmation'})).tasks:await module.tasksApi.getUserTasks({status:'in-progress'});

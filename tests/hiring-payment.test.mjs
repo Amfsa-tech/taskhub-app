@@ -15,6 +15,7 @@ function load(file, mocks) {
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
     if (name in mocks) return mocks[name];
+    if (name === '@/components/taskhub/keyboard-form-sheet') return {KeyboardFormSheet: props => React.createElement('Modal',props,props.children),workNoteStyle:{}};
     if (name.startsWith('@/lib/task-') || name === '@/lib/use-task-urgency') return load(name.slice(2) + '.ts', mocks);
     if (name === '@/components/taskhub/tasks-screen') return { __esModule: true, default: load('components/taskhub/tasks-screen.tsx', mocks) };
     if (name === '@/components/taskhub/task-filters') return { TaskFilters: () => null };
@@ -31,6 +32,7 @@ function harness(platform = 'android') {
   const state = { summary, refreshed: 0, charged: 0, fail: false, alerts: [], routes: [] };
   const draft = { title: 'Write content', description: 'A detailed task description for the writer', budget: '1000', location: 'Heritage Mall', mainCategory: { name: 'local_services' }, subCategories: [], images: [], tags: [], isBiddingEnabled: true, biddingDeadline: '', university: null };
   const mocks = {
+    '@/components/taskhub/keyboard-form-sheet': { KeyboardFormSheet: props => React.createElement('Modal', props, props.children), workNoteStyle: {} },
     'react-native': { View: 'View', Text: 'Text', Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', TextInput: 'TextInput', Switch: 'Switch', KeyboardAvoidingView: 'KeyboardAvoidingView', Keyboard: { dismiss() {} }, ActivityIndicator: 'ActivityIndicator', Platform: { OS: platform }, StyleSheet: { create: x => x }, Alert: { alert: (...args) => state.alerts.push(args) } },
     'expo-router': { useRouter: () => ({ back() {}, push: x => state.routes.push(x), replace: x => state.routes.push(x) }), useLocalSearchParams: () => ({ bidId: 'offer-1' }) },
     'expo-status-bar': { StatusBar: 'StatusBar' }, 'expo-image': { Image: 'Image' }, '@expo/vector-icons': { Ionicons: 'Icon' },

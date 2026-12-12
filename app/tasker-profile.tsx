@@ -474,9 +474,6 @@ const styles = StyleSheet.create({
   saveHeartTouch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   saveHeartIcon: {
     transform: [{ scale: 1 }],
-    transitionProperty: 'transform',
-    transitionDuration: '120ms',
-    transitionTimingFunction: 'ease-out',
   },
   saveHeartPressed: { transform: [{ scale: 0.97 }] },
   saveSpark: {

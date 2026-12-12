@@ -15,15 +15,23 @@ import type { ApiErrorBody } from './types';
 // Module-level token, kept in sync by the auth layer. Requests with
 // `auth: true` (the default) attach it automatically.
 let authToken: string | null = null;
+let authSessionVersion = 0;
 let authRefreshHandler: (() => Promise<string | null>) | null = null;
 let refreshPromise: Promise<string | null> | null = null;
+let refreshSessionVersion = -1;
+let activityHandler: (() => void) | null = null;
+
+export function setAuthActivityHandler(handler: (() => void) | null) {
+  activityHandler = handler;
+}
 let emailVerificationHandler: ((details: { emailAddress?: string; retryAfter?: number }) => void) | undefined;
 
 export function setEmailVerificationHandler(handler?: typeof emailVerificationHandler) {
   emailVerificationHandler = handler;
 }
 
-export function setApiToken(token: string | null): void {
+export function setApiToken(token: string | null, renewal = false): void {
+  if (!renewal && authToken !== token) authSessionVersion += 1;
   authToken = token;
 }
 
@@ -148,6 +156,7 @@ async function requestApiData<T = unknown>(
   }
 
   const bearer = token ?? (auth ? authToken : null);
+  const requestSessionVersion = authSessionVersion;
   if (bearer) {
     finalHeaders.Authorization = `Bearer ${bearer}`;
   }
@@ -193,13 +202,26 @@ async function requestApiData<T = unknown>(
     }
   }
 
-  if (response.status === 401 && auth && !skipAuthRefresh && authRefreshHandler) {
-    if (!refreshPromise) {
-      refreshPromise = authRefreshHandler().finally(() => {
-        refreshPromise = null;
+  if (response.status === 401 && auth && bearer && !skipAuthRefresh && !token && authRefreshHandler) {
+    // A late response from an old role/session must never renew or revoke the
+    // current one. A request that explicitly pins a bearer stays pinned.
+    if (bearer && authToken && bearer !== authToken) {
+      if (requestSessionVersion !== authSessionVersion) {
+        throw new ApiError('Your account mode changed. Please try this action again.', 409, { code: 'session_changed' }, true);
+      }
+      return requestApiData<T>(path, { ...options, skipAuthRefresh: true, afterSuccessfulRefresh: true });
+    }
+    if (!refreshPromise || refreshSessionVersion !== requestSessionVersion) {
+      const pending = authRefreshHandler().finally(() => {
+        if (refreshPromise === pending) refreshPromise = null;
       });
+      refreshPromise = pending;
+      refreshSessionVersion = requestSessionVersion;
     }
     const refreshedToken = await refreshPromise;
+    if (requestSessionVersion !== authSessionVersion) {
+      throw new ApiError('Your account mode changed. Please try this action again.', 409, { code: 'session_changed' }, true);
+    }
     if (refreshedToken) {
       return requestApiData<T>(path, {
         ...options,
@@ -243,6 +265,7 @@ async function requestApiData<T = unknown>(
     throw error;
   }
 
+  if (auth && bearer && bearer === authToken) activityHandler?.();
   return data as T;
 }
 

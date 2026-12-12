@@ -1,7 +1,7 @@
 // Auth endpoint bindings. All paths are relative to `/api/auth`.
 
 import { isNameMismatch, isDuplicateIdentity } from '@/lib/verification-status';
-import { api, apiRequest } from '@/lib/api/client';
+import { ApiError, api, apiRequest } from '@/lib/api/client';
 import { profileNameParts } from '@/lib/profile-name';
 import type { PickedImage } from '@/lib/image-picker';
 import type {
@@ -51,12 +51,18 @@ export function login(type: AccountType, payload: LoginPayload) {
 /**
  * Rotate the refresh credential and obtain a short-lived access token.
  */
-export function refreshSessionToken(refreshToken: string) {
-  return api.post<{ status: string; token: string; refreshToken?: string; user_type: AccountType }>(
-    `${BASE}/refresh`,
-    { refreshToken },
-    { auth: false, skipAuthRefresh: true, timeoutMs: 20_000 },
-  );
+export async function refreshSessionToken(refreshToken: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await api.post<{ status: string; token: string; refreshToken?: string; user_type: AccountType }>(
+        `${BASE}/refresh`, { refreshToken },
+        { auth: false, skipAuthRefresh: true, timeoutMs: 20_000 },
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409 || error.code !== 'refresh_race' || attempt >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
 }
 
 export function registerUser(payload: UserRegisterPayload) {
@@ -324,18 +330,14 @@ export function deleteAccount(payload: DeleteAccountPayload) {
   });
 }
 
-/**
- * Register this device's OneSignal subscription id so the backend's push
- * pipeline (new tasks, bids, chat, withdrawals) can reach it. Role-scoped
- * paths — a user token 401s on the tasker route and vice versa.
- */
-export function updateNotificationId(type: AccountType, notificationId: string) {
+/** Register this device's Expo push token with the signed-in account. */
+export function updateNotificationId(type: AccountType, notificationId: string, sessionToken?: string, platform?: string) {
   const who = type === 'tasker' ? 'tasker' : 'user';
-  return api.put<MessageResponse>(`${BASE}/${who}/notification-id`, { notificationId });
+  return api.put<MessageResponse>(`${BASE}/${who}/notification-id`, { notificationId, platform }, { token: sessionToken, timeoutMs: 8000 });
 }
 
-/** Detach the device on sign-out so pushes stop following a logged-out account. */
-export function removeNotificationId(type: AccountType) {
+/** Remove this account/device only; other signed-in phones keep receiving alerts. */
+export function removeNotificationId(type: AccountType, notificationId?: string, sessionToken?: string) {
   const who = type === 'tasker' ? 'tasker' : 'user';
-  return api.delete<MessageResponse>(`${BASE}/${who}/notification-id`);
+  return apiRequest<MessageResponse>(`${BASE}/${who}/notification-id`, { method: 'DELETE', body: { notificationId }, token: sessionToken, timeoutMs: 8000 });
 }

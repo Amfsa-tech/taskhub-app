@@ -3,10 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -92,13 +90,12 @@ export default function ReportIssueScreen() {
         }
       />
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <KeyboardAwareScrollView
+      <KeyboardAwareScrollView
           style={styles.flex}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          bottomOffset={24}
           showsVerticalScrollIndicator={false}>
           {/* Issue selection */}
           <View style={styles.section}>
@@ -149,9 +146,9 @@ export default function ReportIssueScreen() {
           ) : null}
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        </KeyboardAwareScrollView>
 
-        {/* Footer */}
+          {/* Footer */}
+        <Pressable accessibilityRole="button" onPress={Keyboard.dismiss}><Text style={styles.contextNote}>Hide keyboard</Text></Pressable>
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
           <PrimaryButton
             label={send.isPending ? 'Sending…' : 'Submit Report'}
@@ -160,7 +157,7 @@ export default function ReportIssueScreen() {
             leftIcon={<FlagWhite width={18} height={18} />}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

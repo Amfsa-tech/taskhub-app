@@ -1,3 +1,4 @@
+import { KeyboardFormSheet, workNoteStyle } from '@/components/taskhub/keyboard-form-sheet';
 import { showTaskActionError } from '@/lib/task-identity-alert';
 import { buildTimeline } from '@/lib/task-timeline';
 import TaskHubLogo from '@/assets/images/taskhub-logo.svg';
@@ -522,9 +523,7 @@ export default function TrackTaskScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-      <Modal visible={statusSheetVisible} transparent animationType="slide" onRequestClose={() => setStatusSheetVisible(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setStatusSheetVisible(false)}>
-          <Pressable style={[styles.bottomSheet, { paddingBottom: insets.bottom + 16 }]} onPress={() => { }}>
+      <KeyboardFormSheet visible={statusSheetVisible} onClose={() => setStatusSheetVisible(false)}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>Update Job Status</Text>
 
@@ -610,11 +609,13 @@ export default function TrackTaskScreen() {
                   confirm before escrow is released.
                 </Text>
                 <TextInput
-                  style={[styles.codeEntry, styles.noteEntry]}
+                  style={workNoteStyle}
                   value={completionNote}
                   onChangeText={setCompletionNote}
                   placeholder="What did you complete?"
                   placeholderTextColor="#9a9ab0"
+                  accessibilityLabel="Completed work details"
+                  textAlignVertical="top"
                   multiline
                   maxLength={1000}
                 />
@@ -650,9 +651,7 @@ export default function TrackTaskScreen() {
                 <Text style={styles.sheetButtonText}>Task Completed</Text>
               </Pressable>
             )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </KeyboardFormSheet>
     </View>
   );
 }

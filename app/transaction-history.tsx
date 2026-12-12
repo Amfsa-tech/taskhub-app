@@ -184,7 +184,7 @@ export default function TransactionHistoryScreen() {
                   <Text style={styles.txMeta}>Balance after: {formatBalance(item.balanceAfter, item.balanceAfterKobo)}</Text>
                 </View>
                 <View style={styles.txPriceCol}>
-                  <Text style={[styles.txAmount, credit ? styles.creditText : styles.debitText]}>
+                  <Text style={[styles.txAmount, { color: status.color }]}>
                     {credit ? '+ ' : '- '}
                     {formatNaira(item.amount)}
                   </Text>
