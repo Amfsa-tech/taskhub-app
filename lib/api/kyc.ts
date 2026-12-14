@@ -86,7 +86,18 @@ export interface KycStatusResponse {
     verifiedAt?: string;
     rejectionReasons?: string[];
     updatedAt?: string;
+    /** Whether the NIN names can still be edited before verification starts. */
+    namesEditable?: boolean;
   } & VerificationDecision;
+}
+
+/**
+ * Update the NIN names the backend sends to QoreID. Call before verify-nin when names are
+ * editable. 400 → { field, message } for a field error; 409 KYC_IN_PROGRESS /
+ * identity_fields_locked → names are locked.
+ */
+export function updateNinNames(payload: { firstName: string; middleName?: string; lastName: string }) {
+  return api.put<{ status?: string; message?: string }>('/api/v1/nin/names', payload);
 }
 
 export async function getKycStatus(signal?: AbortSignal) {

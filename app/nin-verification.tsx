@@ -27,6 +27,7 @@ import { useKycProviders } from '@/hooks/use-kyc-providers';
 import { kycProviderEnabled } from '@/lib/kyc-providers';
 import { ApiError } from '@/lib/api/client';
 import { pollVerificationResult, VERIFICATION_CHECKING_MESSAGE, VERIFICATION_PROCESSING_MESSAGE } from '@/lib/verification-result';
+import { ConfirmNinNamesModal } from '@/components/taskhub/confirm-nin-names-modal';
 
 const COLORS = {
   canvas: '#f9f9fb',
@@ -60,6 +61,7 @@ export default function NinVerificationScreen() {
   const captureCleanupRef = useRef<(() => void) | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [resultPhase, setResultPhase] = useState<'idle' | 'checking' | 'processing'>('idle');
+  const [nameModalVisible, setNameModalVisible] = useState(false);
 
   const record = recordQ.data?.data;
   const decision = record;
@@ -71,6 +73,9 @@ export default function NinVerificationScreen() {
   const rejectionReasons = record?.rejectionReasons ?? [];
   const isRejected = record?.status === 'rejected';
   const isPending = !duplicate && record?.status === 'under_review';
+  const namesEditable = record?.namesEditable === true;
+  const profileNames = profileNameParts(user);
+  const initialNames = { firstName: profileNames.firstName, middleName: (user?.middleName || '').trim(), lastName: profileNames.lastName };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -148,7 +153,7 @@ export default function NinVerificationScreen() {
         const names = profileNameParts(user);
         const applicant = serverApplicant?.firstname && serverApplicant?.lastname
           ? { firstName: serverApplicant.firstname, middleName: serverApplicant.middlename, lastName: serverApplicant.lastname, email: user?.emailAddress, phoneNumber: user?.phoneNumber }
-          : { firstName: names.firstName, lastName: names.lastName, email: user?.emailAddress, phoneNumber: user?.phoneNumber };
+          : { firstName: names.firstName, middleName: (user?.middleName || '').trim() || undefined, lastName: names.lastName, email: user?.emailAddress, phoneNumber: user?.phoneNumber };
         const result = await capture.launch(response.data, applicant);
         if (!mountedRef.current) return;
         if (result === 'completed') checkResult();
@@ -283,7 +288,7 @@ export default function NinVerificationScreen() {
             )}
             {canStart && qoreidEnabled && (
               <Pressable accessibilityRole="button" style={styles.btn}
-                disabled={startMutation.isPending || captureOpen} onPress={() => startMutation.mutate('qoreid')}>
+                disabled={startMutation.isPending || captureOpen} onPress={() => setNameModalVisible(true)}>
                 <Text style={styles.btnText}>
                   {startMutation.isPending ? 'Opening verification…' : isRejected ? 'Retry with QoreID' : 'NIN Verification (QoreID)'}
                 </Text>
@@ -326,6 +331,17 @@ export default function NinVerificationScreen() {
           </View>
         )}
       </ScrollView>
+
+      <ConfirmNinNamesModal
+        visible={nameModalVisible}
+        namesEditable={namesEditable}
+        initial={initialNames}
+        onClose={() => setNameModalVisible(false)}
+        onConfirmed={() => {
+          setNameModalVisible(false);
+          startMutation.mutate('qoreid');
+        }}
+      />
     </View>
   );
 }

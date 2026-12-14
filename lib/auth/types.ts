@@ -17,6 +17,7 @@ export interface AuthUser {
   emailAddress: string;
   fullName?: string;
   firstName?: string;
+  middleName?: string;
   lastName?: string;
   phoneNumber?: string;
   dateOfBirth?: string;
