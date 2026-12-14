@@ -26,6 +26,7 @@ import { Eye } from '@/components/icons/eye';
 import { Headset } from '@/components/icons/headset';
 import { setPendingEmailLogin } from '@/lib/auth/pending-email-login';
 import { referralCodeValue, referralFieldError } from '@/lib/referral-code';
+import { emailDomainTypoMessage } from '@/lib/email-errors';
 import { signupAgeError } from '@/lib/auth/age';
 import { registerUser } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -108,6 +109,7 @@ export default function CreateAccountScreen() {
   const [isLinkedRoleCreation] = useState(() => isAuthenticated && accountType !== targetType);
   const [fullName, setFullName] = useState(() => user?.fullName || [user?.firstName, user?.lastName].filter(Boolean).join(' '));
   const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -155,6 +157,11 @@ export default function CreateAccountScreen() {
         setReferralError(fieldError);
         return;
       }
+      const typo = emailDomainTypoMessage(err);
+      if (typo) {
+        setError(typo);
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     },
   });
@@ -192,6 +199,7 @@ export default function CreateAccountScreen() {
         pathname: '/tasker-details' as any,
         params: {
           firstName: firstName.trim(),
+          middleName: middleName.trim() || undefined,
           lastName: lastName.trim(),
           email: email.trim().toLowerCase(),
           password,
@@ -242,16 +250,24 @@ export default function CreateAccountScreen() {
           <View style={styles.fields}>
             {isTasker ? (
               <>
+                <Text style={styles.ninHint}>Enter your names exactly as on your NIN</Text>
                 <Field
                   label="First name"
-                  placeholder="e.g Elliot"
+                  placeholder="e.g Bamidele"
                   value={firstName}
                   onChangeText={setFirstName}
                   autoCapitalize="words"
                 />
                 <Field
-                  label="Last name"
-                  placeholder="e.g Eniola"
+                  label="Middle name (optional)"
+                  placeholder="e.g Johnson"
+                  value={middleName}
+                  onChangeText={setMiddleName}
+                  autoCapitalize="words"
+                />
+                <Field
+                  label="Last name / Surname"
+                  placeholder="e.g Okoro"
                   value={lastName}
                   onChangeText={setLastName}
                   autoCapitalize="words"
@@ -407,6 +423,13 @@ const styles = StyleSheet.create({
   fields: {
     marginTop: 24,
     gap: 16,
+  },
+  ninHint: {
+    fontFamily: 'Geist_500Medium',
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
+    marginBottom: -4,
   },
   field: {
     gap: 4,

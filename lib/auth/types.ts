@@ -112,6 +112,8 @@ export interface UserRegisterPayload {
 export interface TaskerRegisterPayload {
   referralCode?: string;
   firstName: string;
+  /** Optional; a tasker's first name is one word, extra words belong here, matching the NIN. */
+  middleName?: string;
   lastName: string;
   emailAddress: string;
   phoneNumber: string;
@@ -225,6 +227,8 @@ export interface GoogleCompleteSignupPayload {
  */
 export interface UpdateProfilePayload {
   emailAddress?: string;
+  /** Required by the backend only when the email address is changing. */
+  currentPassword?: string;
   fullName?: string;
   phoneNumber?: string;
   /** Max 500 characters — the backend rejects longer. */

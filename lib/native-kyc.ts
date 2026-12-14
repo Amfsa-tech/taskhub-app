@@ -40,7 +40,7 @@ export function prepareNativeKyc(provider: KycProvider) {
   let cleanup = () => {};
   return {
     dispose: () => cleanup(),
-    async launch(session: NativeSession, applicant?: { firstName?: string; lastName?: string; email?: string; phoneNumber?: string }): Promise<CaptureResult> {
+    async launch(session: NativeSession, applicant?: { firstName?: string; middleName?: string; lastName?: string; email?: string; phoneNumber?: string }): Promise<CaptureResult> {
       if (didit) {
         const result = await didit.startVerification(diditSessionToken(session), { loggingEnabled: false, closeOnComplete: true });
         if (result.type === 'failed') throw new Error('Identity capture could not finish. Check your connection and camera permissions, then try again.');
@@ -81,6 +81,8 @@ export function prepareNativeKyc(provider: KycProvider) {
           });
           qore!.launch({ sessionToken, ...(applicant ? { applicantData: {
             firstName: applicant.firstName?.trim(), lastName: applicant.lastName?.trim(),
+            // QoreID compares first/last exactly; a one-word first name plus the middle name keeps the NIN match.
+            ...(applicant.middleName?.trim() ? { middleName: applicant.middleName.trim() } : {}),
             email: applicant.email?.trim(), phoneNumber: qoreidPhone(applicant.phoneNumber),
           } } : {}) });
         } catch { finish(undefined, new Error('The identity verification SDK could not open. Please try again.')); }

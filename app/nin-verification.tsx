@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isNameMismatch, isDuplicateIdentity, verificationRetryBlocked, verificationMessage } from '@/lib/verification-status';
 import { SupportContactButton } from '@/components/taskhub/support-contact';
 import { ScreenHeader } from '@/components/taskhub/screen-header';
-import { createDiditKycSession, initiateNinKyc, reportKycFailure, getKycStatus, type KycStatusResponse } from '@/lib/api/kyc';
+import { createDiditKycSession, initiateNinKyc, reportKycFailure, getKycStatus, type KycStatusResponse, type NinKycSession } from '@/lib/api/kyc';
 import { queryKeys, useKycStatus, useVerificationStatus } from '@/lib/api/queries';
 import { prepareNativeKyc, type KycProvider } from '@/lib/native-kyc';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -142,7 +142,14 @@ export default function NinVerificationScreen() {
         const response = provider === 'qoreid' ? await initiateNinKyc() : await createDiditKycSession();
         if (provider === 'qoreid' && 'clientReference' in response.data) reference = response.data.clientReference;
         if (!mountedRef.current) return;
-        const result = await capture.launch(response.data, { ...profileNameParts(user), email: user?.emailAddress, phoneNumber: user?.phoneNumber });
+        // Prefer the server-resolved applicant (first/middle/last) so QoreID gets the names exactly;
+        // fall back to the profile-derived parts for older backends.
+        const serverApplicant = provider === 'qoreid' && 'applicant' in response.data ? (response.data as NinKycSession).applicant : undefined;
+        const names = profileNameParts(user);
+        const applicant = serverApplicant?.firstname && serverApplicant?.lastname
+          ? { firstName: serverApplicant.firstname, middleName: serverApplicant.middlename, lastName: serverApplicant.lastname, email: user?.emailAddress, phoneNumber: user?.phoneNumber }
+          : { firstName: names.firstName, lastName: names.lastName, email: user?.emailAddress, phoneNumber: user?.phoneNumber };
+        const result = await capture.launch(response.data, applicant);
         if (!mountedRef.current) return;
         if (result === 'completed') checkResult();
         else {
@@ -166,6 +173,18 @@ export default function NinVerificationScreen() {
     onError: (error) => {
       if (!mountedRef.current) return;
       if (error instanceof ApiError && error.code === 'KYC_PROVIDER_DISABLED') void providers.refetch();
+      // A QoreID session failure carries a code + retryable flag: retryable → try again,
+      // otherwise it's unavailable and the tasker should share the code with support.
+      if (error instanceof ApiError && typeof error.code === 'string' && /^qoreid_/.test(error.code)) {
+        const retryable = (error.body as { retryable?: boolean } | undefined)?.retryable === true || error.code === 'qoreid_unavailable';
+        Alert.alert(
+          'Verification unavailable',
+          retryable
+            ? 'Identity verification is temporarily unavailable. Please wait a moment and try again.'
+            : `Identity verification is currently unavailable. Please contact support and share this code: ${error.code}.`,
+        );
+        return;
+      }
       Alert.alert('Could not start verification', error instanceof Error ? error.message : 'Please try again later.');
     },
   });

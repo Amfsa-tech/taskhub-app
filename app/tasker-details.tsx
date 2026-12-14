@@ -22,6 +22,7 @@ import { Check } from '@/components/icons/check';
 import { Headset } from '@/components/icons/headset';
 import { setPendingEmailLogin } from '@/lib/auth/pending-email-login';
 import { referralCodeValue, referralFieldError } from '@/lib/referral-code';
+import { emailDomainTypoMessage } from '@/lib/email-errors';
 import { signupAgeError } from '@/lib/auth/age';
 import { registerTasker } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -83,8 +84,9 @@ export default function TaskerDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { completeAppleSignup, completeGoogleSignup, createRoleAndSwitch, user } = useAuth();
-  const { firstName, lastName, email, password, country, social, linked, referralCode: initialReferral } = useLocalSearchParams<{
+  const { firstName, middleName, lastName, email, password, country, social, linked, referralCode: initialReferral } = useLocalSearchParams<{
     firstName?: string;
+    middleName?: string;
     lastName?: string;
     email?: string;
     password?: string;
@@ -138,7 +140,7 @@ export default function TaskerDetailsScreen() {
       if (isLinkedRole) {
         return createRoleAndSwitch({ user_type: 'tasker', ...details });
       }
-      return registerTasker({ ...details, emailAddress: email ?? '', password: password ?? '', referralCode: referralCodeValue(referralCode) || undefined });
+      return registerTasker({ ...details, middleName: middleName?.trim() || undefined, emailAddress: email ?? '', password: password ?? '', referralCode: referralCodeValue(referralCode) || undefined });
     },
     onSuccess: () => {
       if (isSocial || isLinkedRole) {
@@ -158,6 +160,11 @@ export default function TaskerDetailsScreen() {
       const fieldError = referralFieldError(err);
       if (fieldError) {
         setReferralError(fieldError);
+        return;
+      }
+      const typo = emailDomainTypoMessage(err);
+      if (typo) {
+        setError(typo);
         return;
       }
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');

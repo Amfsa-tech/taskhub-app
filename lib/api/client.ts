@@ -259,7 +259,8 @@ async function requestApiData<T = unknown>(
         ? String((data as ApiErrorBody).message)
         : null) || `Request failed (${response.status})`;
     const error = new ApiError(message, response.status, data, afterSuccessfulRefresh);
-    if (auth && bearer && bearer === authToken && response.status === 403 && error.emailVerificationRequired) {
+    // Support tickets are allowed with an unconfirmed email, so never bounce them to the verify screen.
+    if (auth && bearer && bearer === authToken && response.status === 403 && error.emailVerificationRequired && !path.startsWith('/api/support')) {
       emailVerificationHandler?.(data as { emailAddress?: string; retryAfter?: number });
     }
     throw error;

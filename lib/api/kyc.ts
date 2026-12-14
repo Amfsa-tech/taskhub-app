@@ -16,6 +16,8 @@ export interface NinKycSession {
   clientReference: string;
   providerSessionId?: string;
   expiresAt?: string;
+  /** Server-resolved names to send to the QoreID SDK exactly (first word only first name, split middle/last). */
+  applicant?: { firstname?: string; middlename?: string; lastname?: string };
 }
 
 export interface NinKycSessionResponse {

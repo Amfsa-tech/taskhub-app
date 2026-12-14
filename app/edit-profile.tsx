@@ -73,6 +73,9 @@ export default function EditProfileScreen() {
   const [city, setCity] = useState(typeof user?.city === 'string' ? user.city : '');
   const [residentState, setResidentState] = useState(typeof user?.residentState === 'string' ? user.residentState : '');
   const [photo, setPhoto] = useState<PickedImage | null>(null);
+  // Changing the email needs the current password (backend: 403 CURRENT_PASSWORD_REQUIRED/INCORRECT).
+  const [currentPassword, setCurrentPassword] = useState('');
+  const emailChanging = email.trim().toLowerCase() !== (user?.emailAddress?.trim().toLowerCase() ?? '');
   useEffect(() => {
     if (!user) return;
     const nextNames = profileNameParts(user);
@@ -106,7 +109,10 @@ export default function EditProfileScreen() {
       const nextAddress = address.trim();
 
       const nextEmail = email.trim().toLowerCase();
-      if (nextEmail !== user?.emailAddress?.trim().toLowerCase()) payload.emailAddress = nextEmail;
+      if (nextEmail !== user?.emailAddress?.trim().toLowerCase()) {
+        payload.emailAddress = nextEmail;
+        payload.currentPassword = currentPassword;
+      }
       if (accountType !== 'tasker' && nextName !== names.fullName) payload.fullName = nextName;
       if (nextPhone !== (user?.phoneNumber ?? '')) payload.phoneNumber = nextPhone;
       if (nextBio !== (typeof user?.bio === 'string' ? user.bio : '')) payload.bio = nextBio;
@@ -121,6 +127,7 @@ export default function EditProfileScreen() {
       }
     },
     onSuccess: async (result) => {
+      setCurrentPassword('');
       if (result?.emailVerificationRequired && accountType) {
         router.replace({ pathname: '/otp', params: { email: result.emailAddress || email.trim().toLowerCase(), type: accountType } });
         return;
@@ -131,6 +138,20 @@ export default function EditProfileScreen() {
       router.back();
     },
     onError: (err: Error) => {
+      const code = (err as { code?: string })?.code;
+      if (code === 'CURRENT_PASSWORD_REQUIRED') {
+        Alert.alert('Password needed', err.message || 'Enter your current password to change your email.');
+        return;
+      }
+      if (code === 'CURRENT_PASSWORD_INCORRECT') {
+        Alert.alert('Incorrect password', err.message || 'That password is incorrect. Please try again.');
+        return;
+      }
+      const suggestion = (err as { body?: { suggestion?: string } })?.body?.suggestion;
+      if (code === 'EMAIL_DOMAIN_TYPO') {
+        Alert.alert('Check your email', suggestion ? `Did you mean ${suggestion}?` : (err.message || 'Please check your email address.'));
+        return;
+      }
       Alert.alert('Could not save', err.message);
     },
   });
@@ -142,6 +163,10 @@ export default function EditProfileScreen() {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       Alert.alert('Email required', 'Enter a valid email address.');
+      return;
+    }
+    if (emailChanging && !currentPassword.trim()) {
+      Alert.alert('Password needed', 'Enter your current password to change your email.');
       return;
     }
     if (address.trim() && !writtenAddress(address)) {
@@ -248,6 +273,27 @@ export default function EditProfileScreen() {
                 />
               </View>
             </View>
+
+            {emailChanging && (
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Current password</Text>
+                <View style={styles.input}>
+                  <TextInput
+                    accessibilityLabel="Current password"
+                    style={styles.inputText}
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    placeholder="Enter your current password"
+                    placeholderTextColor={COLORS.placeholder}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!pending}
+                  />
+                </View>
+                <Text style={{ color: COLORS.textSecondary, fontSize: 13, lineHeight: 19 }}>For your security, confirm your password to change your email.</Text>
+              </View>
+            )}
 
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Phone number</Text>

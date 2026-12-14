@@ -1,6 +1,9 @@
 // Central app configuration derived from environment variables.
 
-const DEFAULT_API_URL = 'https://task-hub-backend.onrender.com';
+// Production traffic goes through the Cloudflare-fronted custom domain. The old
+// onrender.com origin is being retired, so it is no longer the fallback.
+// Production builds should still set EXPO_PUBLIC_API_URL explicitly.
+const DEFAULT_API_URL = 'https://api.ngtaskhub.com';
 
 const rawApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 

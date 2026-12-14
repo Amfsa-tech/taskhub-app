@@ -404,6 +404,7 @@ const TX_COLORS = {
   warning: '#d97706',
   error: '#ef4444',
   info: '#2563eb',
+  muted: '#6b7280',
 };
 
 /** Status always reflects the persisted transaction state, not its purpose. */
@@ -411,6 +412,10 @@ export function transactionStatus(tx: WalletTransaction): { label: string; color
   if (tx.status === 'failed') return { label: 'Failed', color: TX_COLORS.error };
   if (tx.status === 'pending') return { label: 'Pending', color: TX_COLORS.warning };
   if (tx.status === 'success') return { label: 'Success', color: TX_COLORS.success };
+  // An abandoned/unfound checkout the provider expired. A later payment still credits.
+  if (tx.status === 'expired') return { label: 'Expired', color: TX_COLORS.muted };
+  if (tx.status === 'cancelled') return { label: 'Cancelled', color: TX_COLORS.muted };
+  if (tx.status === 'refunded') return { label: 'Refunded', color: TX_COLORS.muted };
   return { label: 'Unknown', color: TX_COLORS.info };
 }
 
