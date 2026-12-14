@@ -24,6 +24,7 @@ import { usePostTask } from '@/context/PostTaskContext';
 import { pickImages } from '@/lib/image-picker';
 import { useAuth } from '@/lib/auth/auth-context';
 import { isCampusCategory } from '@/lib/api/categories';
+import { categoryPriceGuidance, priceGuidanceSummary } from '@/lib/price-guidance';
 
 const COLORS = {
   canvas: '#f9f9fb',
@@ -58,6 +59,10 @@ export default function PostDetailsScreen() {
   const validBudget = Number.isFinite(budget) && budget >= 1000;
   const isCampus = Boolean(draft.mainCategory && isCampusCategory(draft.mainCategory));
   const suggestedBudget = isCampus ? "₦4,000" : "₦15,000";
+  // Backend-provided price guidance for the chosen category (feature-detected; empty when absent).
+  const guidanceSummary = priceGuidanceSummary(
+    categoryPriceGuidance(draft.subCategories?.[0]) || categoryPriceGuidance(draft.mainCategory),
+  );
   const suggestedTitle =
     draft.subCategories.map((service) => service.displayName).join(' and ') ||
     draft.mainCategory?.displayName ||
@@ -155,6 +160,7 @@ export default function PostDetailsScreen() {
               ) : (
                 <Text style={styles.helper}>Suggested budget {suggestedBudget}</Text>
               )}
+              {guidanceSummary ? <Text style={styles.helper}>{guidanceSummary}</Text> : null}
             </View>
 
             <View style={styles.field}>

@@ -268,6 +268,21 @@ export function getTaskMatches(id: string, signal?: AbortSignal) {
   return api.get<TaskMatchesResponse>(`/api/tasks/${id}/matches`, { signal });
 }
 
+/**
+ * Hold the task's budget in escrow so the poster can engage a tasker. Idempotent: a task
+ * already funded returns 200. Answers 402 INSUFFICIENT_FUNDS (amount/walletBalance/shortfall)
+ * when the wallet is short.
+ */
+export function fundTask(id: string) {
+  return api.post<{ status: string; message?: string }>(`/api/tasks/${id}/fund`, {});
+}
+
+/** Check an amount against a task's category price guidance (GET /api/tasks/:id/price-guide). */
+export function getPriceGuide(id: string, amount?: number, signal?: AbortSignal) {
+  const query = amount != null ? `?amount=${encodeURIComponent(String(amount))}` : '';
+  return api.get<any>(`/api/tasks/${id}/price-guide${query}`, { signal });
+}
+
 /** A single tasker's public profile (GET /api/taskers/:id). */
 export interface TaskerProfile {
   _id: string;

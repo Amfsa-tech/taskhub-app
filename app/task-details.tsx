@@ -47,6 +47,9 @@ import {
   updateBid,
 } from '@/lib/api/bids';
 import { createOrGetConversation } from '@/lib/api/chat';
+import { handleTaskFundingError } from '@/lib/task-funding-prompt';
+import { priceOutsideLimits } from '@/lib/price-guidance';
+import { PaymentSecuredBadge } from '@/components/taskhub/payment-secured-badge';
 import { queryKeys, useTask, useTaskMatches, useTaskerBids } from '@/lib/api/queries';
 import {
   changeTaskStatus,
@@ -396,7 +399,10 @@ export default function TaskDetailsScreen() {
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
       Alert.alert('Invite sent', 'The tasker has been invited to bid on your task.');
     },
-    onError: (err) => Alert.alert('Could not send invite', errorMessage(err)),
+    onError: (err) => {
+      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
+      Alert.alert('Could not send invite', errorMessage(err));
+    },
   });
 
   const hireMutation = useMutation({
@@ -407,7 +413,10 @@ export default function TaskDetailsScreen() {
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
       Alert.alert('Hire request sent', 'We’ll let you know when the tasker responds.');
     },
-    onError: (err) => Alert.alert('Could not send hire request', errorMessage(err)),
+    onError: (err) => {
+      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
+      Alert.alert('Could not send hire request', errorMessage(err));
+    },
   });
 
   const cancelMutation = useMutation({
@@ -471,7 +480,10 @@ export default function TaskDetailsScreen() {
         [conv.tasker?.firstName, conv.tasker?.lastName].filter(Boolean).join(' ') || 'Tasker';
       router.push({ pathname: '/chat', params: { id: conv._id, name: chatName } });
     },
-    onError: (err) => Alert.alert('Could not open chat', errorMessage(err)),
+    onError: (err) => {
+      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
+      Alert.alert('Could not open chat', errorMessage(err));
+    },
   });
 
   const goTab = (next: 'matches' | 'bids') => {
@@ -507,7 +519,11 @@ export default function TaskDetailsScreen() {
       setSuccessDialogType('submitted');
       setBidUpdatedVisible(true);
     },
-    onError: (err) => showTaskActionError('Could not place bid', err, () => router.push('/nin-verification')),
+    onError: (err) => {
+      const outside = priceOutsideLimits(err);
+      if (outside) { Alert.alert('Could not place bid', outside); return; }
+      showTaskActionError('Could not place bid', err, () => router.push('/nin-verification'));
+    },
   });
 
   const submitBid = () => {
@@ -540,7 +556,11 @@ export default function TaskDetailsScreen() {
       setSuccessDialogType('updated');
       setBidUpdatedVisible(true);
     },
-    onError: (err) => showTaskActionError('Could not update bid', err, () => router.push('/nin-verification')),
+    onError: (err) => {
+      const outside = priceOutsideLimits(err);
+      if (outside) { Alert.alert('Could not update bid', outside); return; }
+      showTaskActionError('Could not update bid', err, () => router.push('/nin-verification'));
+    },
   });
 
   const submitBidEdit = () => {
@@ -1228,6 +1248,11 @@ export default function TaskDetailsScreen() {
               <Text style={styles.budgetText}>Budget</Text>
               <Text style={styles.priceText}>{budgetText}</Text>
             </View>
+            {isTasker && (task as any).paymentSecured ? (
+              <View style={{ paddingHorizontal: 16, marginTop: 8 }}>
+                <PaymentSecuredBadge />
+              </View>
+            ) : null}
             {task.status === 'closed' && canReopenTask(task) ? (
               <Pressable onPress={chooseReopen} disabled={reopenMutation.isPending}
                 style={{ backgroundColor: COLORS.brand, borderRadius: 12, padding: 14, alignItems: 'center', marginHorizontal: 16 }}>

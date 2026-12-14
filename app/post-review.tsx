@@ -10,6 +10,7 @@ import { StepsHeader } from '@/components/taskhub/steps-header';
 import { usePostTask } from '@/context/PostTaskContext';
 import { useAuth } from '@/lib/auth/auth-context';
 import { createTask, formatNaira } from '@/lib/api/tasks';
+import { priceOutsideLimits } from '@/lib/price-guidance';
 
 const COLORS = {
   canvas: '#f9f9fb',
@@ -74,11 +75,13 @@ export default function PostReviewScreen() {
       reset();
       if (result.addressResult === 'failed') Alert.alert('Task posted', 'Your task is live, but we could not save the address to your profile. You can update it from Edit Profile.');
     },
-    onError: (err) =>
+    onError: (err) => {
+      const outside = priceOutsideLimits(err);
       Alert.alert(
         'Could not post task',
-        err instanceof Error ? err.message : 'Please try again.',
-      ),
+        outside || (err instanceof Error ? err.message : 'Please try again.'),
+      );
+    },
   });
 
   const submit = () => {
