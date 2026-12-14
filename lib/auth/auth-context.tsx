@@ -412,7 +412,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let res: SwitchModeResponse;
     await queryClient.cancelQueries();
     try {
-      res = await switchAccountMode();
+      const storedRefreshToken = await loadRefreshToken();
+      res = await switchAccountMode(storedRefreshToken ?? undefined);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404 && error.code === 'counterpart_not_found' && accountTypeRef.current === 'user') {
         // Offer linking as well as creation. Load requirements only when the

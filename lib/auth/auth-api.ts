@@ -276,8 +276,9 @@ export interface SwitchModeResponse {
   missingFields?: string[];
 }
 
-export function switchAccountMode() {
-  return api.post<SwitchModeResponse>(`${BASE}/switch-mode`, {});
+export function switchAccountMode(refreshToken?: string) {
+  // The backend pairs the destination-account credentials using the refresh token when present.
+  return api.post<SwitchModeResponse>(`${BASE}/switch-mode`, refreshToken ? { refreshToken } : {});
 }
 
 export function linkAccountAndSwitch(email: string, password: string) {
