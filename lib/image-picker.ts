@@ -1,10 +1,11 @@
 // Thin wrapper over expo-image-picker (SDK 54 API) for picking images and
-// shaping them for multipart upload.
+// keeping names, MIME types and sizes for direct uploads.
 
 import * as ImagePicker from 'expo-image-picker';
 
 export interface PickedImage {
   uri: string;
+  size?: number;
   name: string;
   type: string; // MIME type, e.g. image/jpeg
 }
@@ -26,7 +27,7 @@ function toPicked(asset: ImagePicker.ImagePickerAsset): PickedImage {
   // the MIME type instead.
   const ext = EXT_BY_MIME[type] ?? 'jpg';
   const base = asset.fileName?.replace(/\.[^.]+$/, '') || `image-${asset.assetId ?? 'upload'}`;
-  return { uri: asset.uri, name: `${base}.${ext}`, type };
+  return { uri: asset.uri, name: `${base}.${ext}`, type, ...(asset.fileSize ? { size: asset.fileSize } : {}) };
 }
 
 export interface PickOptions {

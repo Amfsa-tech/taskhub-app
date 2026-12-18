@@ -1,3 +1,4 @@
+import { LogisticsEntry } from '@/components/logistics/logistics-entry';
 import { KeyboardFormSheet, workNoteStyle } from '@/components/taskhub/keyboard-form-sheet';
 import { showTaskActionError } from '@/lib/task-identity-alert';
 import { taskIsAvailable } from '@/lib/task-deadline';
@@ -152,6 +153,7 @@ export default function TasksScreen({ history = false }: { history?: boolean } =
         {!history && <Pressable accessibilityRole="button" accessibilityLabel="Post a task" style={styles.plus} hitSlop={8} onPress={() => startNewPost()}><NavPlus width={20} height={20} /></Pressable>}
       </View>
       {!history && <>
+        <LogisticsEntry />
         <View accessibilityRole="tablist" style={styles.tabs}>
           {(['posted','in_progress'] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: tab === value }} style={[styles.tab, tab === value && styles.tabActive]} onPress={() => goTab(value)}><Text style={[styles.tabText, tab === value && styles.tabTextActive]}>{value === 'posted' ? 'Posted' : 'In progress'}</Text></Pressable>)}
         </View>
@@ -1501,6 +1503,7 @@ function TaskerJobsView({ insets, router, history }: { insets: any; router: any;
           <Text accessibilityRole="header" style={styles.taskerHeading}>{history ? 'Job history' : 'Jobs'}</Text>
         </View>
         {!history && <>
+          <LogisticsEntry />
           <View accessibilityRole="tablist" style={[styles.tabs, { marginTop: 16 }]}>{(['pending','in_progress'] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: tab === value }} onPress={() => { setTab(value); setFilters(emptyTaskFilters()); }} style={[styles.tab, tab === value && styles.tabActive]}><Text style={[styles.tabText, tab === value && styles.tabTextActive]}>{value === 'pending' ? 'Pending' : 'In progress'}</Text></Pressable>)}</View>
           <Pressable accessibilityRole="button" onPress={() => router.push('/task-history')} style={filterStyles.historyLink}><Ionicons name="time-outline" size={18} color={COLORS.brand} /><Text style={filterStyles.historyText}>Job history</Text><Ionicons name="arrow-forward" size={17} color={COLORS.brand} /></Pressable>
         </>}

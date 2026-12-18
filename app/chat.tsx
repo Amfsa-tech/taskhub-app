@@ -198,6 +198,7 @@ export default function ChatScreen() {
     const picked: PickedImage[] = result.assets.slice(0, 5).map((asset) => ({
       uri: asset.uri,
       name: asset.name,
+      size: asset.size,
       type: asset.mimeType || 'application/octet-stream',
     }));
     if (picked.length) sendMutation.mutate({ attachments: picked });

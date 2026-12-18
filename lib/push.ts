@@ -45,6 +45,8 @@ function openFromNotification(data: PushData) {
     router.push('/wallet');
   } else if ((data.action === 'view_chat' || data.action === 'open_conversation') && data.conversationId) {
     router.push({ pathname: '/chat', params: { id: data.conversationId } });
+  } else if (data.taskId && (data.action === 'view_logistics_task' || data.type?.startsWith('logistics_'))) {
+    router.push({ pathname: '/delivery-details', params: { id: data.taskId } });
   } else if (data.taskId) {
     router.push({ pathname: '/task-details', params: { id: data.taskId, ...(data.type === 'bid_selection_reminder' || data.action === 'view_task_bids' ? { tab: 'bids' } : {}) } });
   } else if (data.conversationId) {
@@ -82,6 +84,9 @@ export function initPush(): () => void {
     const receivedListener = sdk.addNotificationReceivedListener((notification) => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       const data = notification.request.content.data as PushData;
+      if (data.action === 'view_logistics_task' || data.type?.startsWith('logistics_')) {
+        for (const key of ['deliveries', 'delivery', 'delivery-applications', 'delivery-tracking', 'delivery-payment-code']) void queryClient.invalidateQueries({ queryKey: [key] });
+      }
       if (data.conversationId) void queryClient.invalidateQueries({ queryKey: ['chat'] });
       if (data.taskId) { void queryClient.invalidateQueries({ queryKey: ['tasks'] }); void queryClient.invalidateQueries({ queryKey: ['bids'] }); }
     });

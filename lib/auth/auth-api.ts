@@ -115,18 +115,10 @@ export function updateProfile(payload: UpdateProfilePayload) {
 }
 
 /**
- * Replace the profile picture. Goes out as multipart/form-data under the
- * `profilePicture` field (what the backend's multer instance expects) and is
- * uploaded to Cloudinary server-side.
+ * Replace the profile picture using a direct Cloudinary upload reference.
  */
 export function updateProfilePicture(image: PickedImage) {
-  const form = new FormData();
-  form.append('profilePicture', {
-    uri: image.uri,
-    name: image.name,
-    type: image.type,
-  } as unknown as Blob);
-  return api.put<UpdateProfilePictureResponse>(`${BASE}/profile-picture`, form);
+  return import('@/lib/direct-upload').then(({ uploadFiles }) => uploadFiles('profile_picture', [image])).then((uploads) => api.put<UpdateProfilePictureResponse>(`${BASE}/profile-picture`, { uploads }));
 }
 
 /**
@@ -178,22 +170,14 @@ export interface PreviousWorkResponse {
 }
 
 /**
- * Append portfolio images (multipart, field name `images`).
+ * Append portfolio images using direct Cloudinary upload references.
  *
  * **Appends, never replaces** — and the backend caps the total at 10, rejecting
  * the whole batch with 400 if `existing + new > 10`. Check the current count
  * before offering a picker limit.
  */
 export function uploadPreviousWork(images: PickedImage[]) {
-  const form = new FormData();
-  for (const image of images) {
-    form.append('images', {
-      uri: image.uri,
-      name: image.name,
-      type: image.type,
-    } as unknown as Blob);
-  }
-  return api.post<PreviousWorkResponse>(`${BASE}/previous-work`, form);
+  return import('@/lib/direct-upload').then(({ uploadFiles }) => uploadFiles('previous_work', images)).then((uploads) => api.post<PreviousWorkResponse>(`${BASE}/previous-work`, { uploads }));
 }
 
 /** Remove one portfolio image by its subdocument id. */

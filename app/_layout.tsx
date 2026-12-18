@@ -1,3 +1,4 @@
+import { DeliveryTrackingProvider } from '@/context/DeliveryTrackingContext';
 import {
   Geist_400Regular,
   Geist_500Medium,
@@ -111,7 +112,7 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
+      <AuthProvider><DeliveryTrackingProvider>
         <KeyboardProvider>
         <SafeAreaProvider>
           <LocationProvider>
@@ -121,7 +122,7 @@ export default function RootLayout() {
           </LocationProvider>
         </SafeAreaProvider>
         </KeyboardProvider>
-      </AuthProvider>
+      </DeliveryTrackingProvider></AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -697,3 +697,22 @@ Last updated: 2026-12-12
 - Sheet controls scroll within the space above the keyboard. Keep complaint submission inside the keyboard-aware scroll area rather than in an obscured footer.
 - Bank selection uses a labeled search field, real bank names, an explicit empty result and a retry state. Selecting a bank clears the search and retains the actual bank code.
 - Transaction amount colours follow status: pending amber, success green and failed red. Debit/credit signs retain their financial meaning. Receipt balance snapshots are omitted; a completed task selects its actual payout receipt and labels internal settlement as Task escrow.
+
+### Parcel delivery forms and tracking
+
+Last updated: 2026-12-18
+
+| Property | Pattern |
+| --- | --- |
+| Background | Canvas `#f9f9fb`; white cards; selected vehicle `#f3eeff` |
+| Border | `#e0e0ea`, with `#6c3bff` for selection and focus |
+| Radius | 16 for cards, 8 for fields and vehicle choices, 12 for primary buttons |
+| Typography | Geist; 20 semibold page title, 17 semibold section titles, 15 body, 13 secondary |
+| Text | Primary `#111122`, secondary `#5a5a70`, labels `#78788c` |
+| Spacing | 16 inset, 16–20 between sections, 8 between labels and values |
+| Payment code | Green `#edfaf3` surface with `#0d6639` text and separate white digit cells |
+| Actions | Purple primary; white outlined secondary; disabled while a request is pending |
+
+Riders use their existing tasker account and familiar offer/chat flow. Use actual API fields for names, prices, addresses, status and dates. Start confirmation uses the server's text and exactly two buttons: Edit price and Start task. A six-digit code is visible only to the sender after delivery confirmation; riders enter it to receive payment. Map imagery and sample route/price data from the Figma example are not task data.
+
+Delivery workspaces retain two current-work tabs and a separate history action. Feed filters edit a draft in the existing keyboard-safe sheet/dialog, then apply explicitly. The Logistics main category is itself a selectable service when it has no children; never invent a subcategory to enable saving.

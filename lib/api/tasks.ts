@@ -395,9 +395,7 @@ export interface CreateTaskPayload {
 }
 
 /**
- * Create a task. Without images it's a plain JSON body (the backend's
- * `parseField` passes non-strings through); with images it's multipart/form-data
- * (complex fields JSON-stringified, files under the `images` field, ≤5).
+ * Create a task with JSON fields and, when selected, signed Cloudinary upload references.
  * Location/university fall back to the poster's profile when omitted.
  */
 export function createTask(payload: CreateTaskPayload, images?: PickedImage[]) {
@@ -407,21 +405,7 @@ export function createTask(payload: CreateTaskPayload, images?: PickedImage[]) {
     return api.post<{ status: string; message: string; task: Task }>('/api/tasks', payload);
   }
 
-  const form = new FormData();
-  form.append('title', payload.title);
-  form.append('description', payload.description);
-  form.append('mainCategory', payload.mainCategory);
-  form.append('categories', JSON.stringify(payload.categories));
-  form.append('budget', String(payload.budget));
-  if (payload.deadline) form.append('deadline', payload.deadline);
-  if (payload.isBiddingEnabled != null) form.append('isBiddingEnabled', String(payload.isBiddingEnabled));
-  if (payload.tags) form.append('tags', JSON.stringify(payload.tags));
-  if (payload.location) form.append('location', JSON.stringify(payload.location));
-  if (payload.university) form.append('university', payload.university);
-  for (const img of images.slice(0, 5)) {
-    form.append('images', { uri: img.uri, name: img.name, type: img.type } as unknown as Blob);
-  }
-  return api.post<{ status: string; message: string; task: Task }>('/api/tasks', form);
+  return import('@/lib/direct-upload').then(({ uploadFiles }) => uploadFiles('task_image', images)).then((uploads) => api.post<{ status: string; message: string; task: Task }>('/api/tasks', { ...payload, uploads }));
 }
 
 export interface RatePayload {
@@ -600,19 +584,7 @@ export function submitTaskerCompletion(id: string, note = '', attachments: Picke
     );
   }
 
-  const form = new FormData();
-  form.append('status', 'awaiting-confirmation');
-  form.append('note', note.trim());
-  for (const attachment of attachments.slice(0, 5)) {
-    form.append(
-      'attachments',
-      { uri: attachment.uri, name: attachment.name, type: attachment.type } as unknown as Blob,
-    );
-  }
-  return api.patch<{ status: string; message: string; task: Task }>(
-    `/api/tasks/${id}/status/tasker`,
-    form,
-  );
+  return import('@/lib/direct-upload').then(({ uploadFiles }) => uploadFiles('completion_proof', attachments)).then((uploads) => api.patch<{ status: string; message: string; task: Task }>(`/api/tasks/${id}/status/tasker`, { status: 'awaiting-confirmation', note: note.trim(), uploads }));
 }
 
 export interface TaskerPerformance {

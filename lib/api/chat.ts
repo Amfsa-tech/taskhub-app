@@ -111,19 +111,11 @@ export function getMessages(
 }
 
 /**
- * Send a message. Multipart is required by the backend (even for text-only):
- * text goes in the `text` field, image/file uploads under `attachments` (≤5).
+ * Send JSON text and signed Cloudinary references. File bytes bypass TaskHub.
  */
 export function sendMessage(conversationId: string, text: string, attachments?: PickedImage[]) {
-  const form = new FormData();
-  if (text) form.append('text', text);
-  for (const a of (attachments ?? []).slice(0, 5)) {
-    form.append('attachments', { uri: a.uri, name: a.name, type: a.type } as unknown as Blob);
-  }
-  return api.post<{ status: string; message: ChatMessage }>(
-    `/api/chat/conversations/${conversationId}/messages`,
-    form,
-  );
+  const uploads = attachments?.length ? import('@/lib/direct-upload').then(({ uploadFiles }) => uploadFiles('chat_attachment', attachments)) : Promise.resolve([]);
+  return uploads.then((uploads) => api.post<{ status: string; message: ChatMessage }>(`/api/chat/conversations/${conversationId}/messages`, { text, ...(uploads.length ? { uploads } : {}) }));
 }
 
 /** Create or fetch the conversation for a task + bid/tasker. */

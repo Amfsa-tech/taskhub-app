@@ -1,3 +1,4 @@
+import { LogisticsEntry } from '@/components/logistics/logistics-entry';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -47,10 +48,10 @@ export default function PostCategoryScreen() {
   const groups = data ? groupCategories(data.categories) : [];
   const query = search.trim().toLowerCase();
   const visibleGroups = query
-    ? groups.filter(({ main, subs }) =>
+    ? groups.filter(({ main }) => !/logistics/i.test(main.name)).filter(({ main, subs }) =>
         `${main.displayName} ${main.name} ${main.description ?? ''}`.toLowerCase().includes(query) ||
         subs.some((sub) => `${sub.displayName} ${sub.name}`.toLowerCase().includes(query)))
-    : groups;
+    : groups.filter(({ main }) => !/logistics/i.test(main.name));
 
   const select = (main: Category) => {
     setMainCategory(main);
@@ -81,6 +82,7 @@ export default function PostCategoryScreen() {
           {search ? <Pressable hitSlop={8} onPress={() => setSearch('')}><Text style={styles.clearSearch}>Clear</Text></Pressable> : null}
         </View>
 
+        <LogisticsEntry post />
         {isLoading ? (
           <View style={styles.state}>
             <ActivityIndicator color={COLORS.purple} />

@@ -114,6 +114,9 @@ export default function TaskerServicesScreen() {
   }, [universityTouched, user?.university, universitiesQuery.data]);
 
   const hasCampusServices = groups.some((group) => selectedCategories.has(group.main._id) && group.main.name.toLowerCase().includes('campus'));
+  // Logistics is itself the service: the backend intentionally has no child categories.
+  const standaloneLogistics = groups.filter((group) => selectedCategories.has(group.main._id) && group.main.name.toLowerCase() === 'logistics' && group.subs.length === 0);
+  const canSaveServices = selectedServices.size > 0 || standaloneLogistics.length > 0;
   const selectedUniversity = universitiesQuery.data?.universities.find((item) => item._id === university || item.name === university);
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -198,7 +201,11 @@ export default function TaskerServicesScreen() {
     });
   };
 
-  const clearAll = () => setSelectedServices(new Set());
+  const clearAll = () => {
+    setSelectedServices(new Set());
+    const standaloneIds = new Set(standaloneLogistics.map(group => group.main._id));
+    setSelectedCategories(previous => new Set([...previous].filter(id => !standaloneIds.has(id))));
+  };
 
   // Show subcategories of the selected mains (or everything if none picked).
   const activeGroups =
@@ -342,9 +349,9 @@ export default function TaskerServicesScreen() {
         </View>}
         {fieldErrors.some((field) => ['mainCategories', 'subCategories', 'services'].includes(field)) && <Text accessibilityRole="alert" style={{ color: '#dc2626' }}>Select the required categories and services.</Text>}
         {/* Selected chips */}
-        {selectedServices.size > 0 && (
+        {canSaveServices && (
           <View style={styles.chipsSection}>
-            <Text style={styles.chipsCount}>{selectedServices.size} Selected</Text>
+            <Text style={styles.chipsCount}>{selectedServices.size + standaloneLogistics.length} Selected</Text>
             <Pressable onPress={clearAll}>
               <Text style={styles.clearAll}>Clear all</Text>
             </Pressable>
@@ -374,6 +381,7 @@ export default function TaskerServicesScreen() {
         </View>
 
         {/* Per-category sections */}
+        {standaloneLogistics.map(group => <View key={group.main._id} style={styles.section}><Text style={styles.sectionLabel}>{group.main.displayName}</Text><View style={[styles.serviceCard, { padding: 16, gap: 8 }]}><Text style={styles.serviceName}>Parcel delivery selected</Text><Text style={{ fontFamily: 'Geist_400Regular', fontSize: 13, lineHeight: 18, color: COLORS.textSecondary }}>You can apply for parcel deliveries from Jobs. Identity verification is required to apply.</Text></View></View>)}
         {byCategory.map(({ catId, label, services }) => {
           if (services.length === 0) return null;
           return (
@@ -403,15 +411,15 @@ export default function TaskerServicesScreen() {
         <Pressable
           style={[
             styles.saveBtn,
-            (selectedServices.size === 0 || saveMutation.isPending) && styles.saveBtnDisabled,
+            (!canSaveServices || saveMutation.isPending) && styles.saveBtnDisabled,
           ]}
-          disabled={selectedServices.size === 0 || saveMutation.isPending}
+          disabled={!canSaveServices || saveMutation.isPending}
           onPress={() => saveMutation.mutate()}>
           {saveMutation.isPending ? (
             <ActivityIndicator color="#fff" />
           ) : (
             <Text
-              style={[styles.saveBtnText, selectedServices.size === 0 && styles.saveBtnTextDisabled]}>
+              style={[styles.saveBtnText, !canSaveServices && styles.saveBtnTextDisabled]}>
               Save
             </Text>
           )}

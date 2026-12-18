@@ -12,7 +12,8 @@ function load(file,mocks={},cache=new Map()) {
  if(cache.has(file))return cache.get(file);const module={exports:{}};
  const code=ts.transpileModule(readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText;
  new Function('require','module','exports',code)(name=>{
-  if(name in mocks)return mocks[name];if(/\.(svg|png)$/.test(name))return {__esModule:true,default:'Icon'};
+  if(name in mocks)return mocks[name];
+    if (name === '@/components/logistics/logistics-entry') return { LogisticsEntry: () => null };if(/\.(svg|png)$/.test(name))return {__esModule:true,default:'Icon'};
   if(name.startsWith('@/')){const target=['.ts','.tsx'].map(ext=>name.slice(2)+ext).find(candidate=>existsSync(path.join(root,candidate)));return load(target,mocks,cache);}return require(name);
  },module,module.exports);cache.set(file,module.exports);return module.exports;
 }

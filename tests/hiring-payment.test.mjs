@@ -15,6 +15,7 @@ function load(file, mocks) {
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
     if (name in mocks) return mocks[name];
+    if (name === '@/components/logistics/logistics-entry') return { LogisticsEntry: () => null };
     if (name === '@/components/taskhub/keyboard-form-sheet') return {KeyboardFormSheet: props => React.createElement('Modal',props,props.children),workNoteStyle:{}};
     if (name.startsWith('@/lib/task-') || name === '@/lib/use-task-urgency') return load(name.slice(2) + '.ts', mocks);
     if (name === '@/components/taskhub/tasks-screen') return { __esModule: true, default: load('components/taskhub/tasks-screen.tsx', mocks) };

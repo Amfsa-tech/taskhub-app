@@ -106,6 +106,7 @@ export default function NotificationsScreen() {
     } else if (action === 'review_completion' && taskId) {
       router.push({ pathname: '/track-task', params: { id: taskId } });
     } else if (taskId) {
+      if (action === 'view_logistics_task') { router.push({ pathname: '/delivery-details', params: { id: taskId } }); return; }
       router.push({ pathname: '/task-details', params: { id: taskId, ...(action === 'view_task_bids' || n.type === 'bid_selection_reminder' ? { tab: 'bids' } : {}) } });
     } else if (conversationId) {
       router.push({ pathname: '/chat', params: { id: conversationId } });

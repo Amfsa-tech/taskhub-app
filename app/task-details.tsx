@@ -304,6 +304,9 @@ export default function TaskDetailsScreen() {
   const { id, tab: initialTab } = useLocalSearchParams<{ id?: string; tab?: string }>();
   const taskQ = useTask(id);
   const task = taskQ.data?.task;
+  useEffect(() => {
+    if (id && (taskQ.error as { code?: string } | null)?.code === 'USE_LOGISTICS_ENDPOINTS') router.replace({ pathname: '/delivery-details', params: { id } });
+  }, [id, taskQ.error, router]);
 
   const { accountType, user } = useAuth();
   const isTasker = accountType === 'tasker';

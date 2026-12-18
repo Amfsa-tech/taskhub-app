@@ -71,7 +71,7 @@ test('mobile chat retains a rate-limited draft, displays the backend message and
     assert.equal(requests.length,1);
     assert.equal(input().props.value,'  Please keep this draft  ');
     assert.deepEqual(alerts.at(-1),['Message not sent',message]);
-    assert.equal(requests[0].options.body.get('text'),'Please keep this draft');
+    assert.equal(JSON.parse(requests[0].options.body).text,'Please keep this draft');
     // Waiting or rerendering never auto-resends the rejected message.
     await settle();assert.equal(requests.length,1);
     succeed=true;await act(async()=>input().props.onSubmitEditing());await settle();
