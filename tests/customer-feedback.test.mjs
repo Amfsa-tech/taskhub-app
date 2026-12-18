@@ -157,3 +157,22 @@ test('bank selection searches actual bank names and keeps the selected bank afte
   await press('Zenith Bank');assert.equal(tree.root.findByProps({accessibilityLabel:'Search banks'}).props.value,'');
   await act(async()=>tree.unmount());
 });
+
+test('background and foreground requests share one renewal, and a mode switch invalidates its result', async () => {
+  const original = globalThis.fetch, client = clientFixture();
+  let resolve, renewals = 0;
+  try {
+    client.setApiToken('rider');
+    client.setAuthRefreshHandler(() => { renewals++;return new Promise(done => {resolve=done;}); });
+    globalThis.fetch = async (_, options) => new Response('{}', {status: options.headers.Authorization === 'Bearer renewed' ? 200 : 401});
+    const background = client.refreshApiToken('rider');
+    const foreground = client.api.get('/api/me');
+    await new Promise(done => setImmediate(done));assert.equal(renewals, 1);
+    client.setApiToken('renewed', true);resolve('renewed');
+    assert.equal(await background, 'renewed');await foreground;
+    const late = client.refreshApiToken('renewed');
+    client.setApiToken('customer');resolve('stale-rider');
+    assert.equal(await late, null);assert.equal(await client.refreshApiToken('renewed'), null);
+    assert.equal(client.getApiToken(), 'customer');
+  } finally { globalThis.fetch = original; }
+});

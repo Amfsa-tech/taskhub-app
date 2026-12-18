@@ -716,3 +716,5 @@ Last updated: 2026-12-18
 Riders use their existing tasker account and familiar offer/chat flow. Use actual API fields for names, prices, addresses, status and dates. Start confirmation uses the server's text and exactly two buttons: Edit price and Start task. A six-digit code is visible only to the sender after delivery confirmation; riders enter it to receive payment. Map imagery and sample route/price data from the Figma example are not task data.
 
 Delivery workspaces retain two current-work tabs and a separate history action. Feed filters edit a draft in the existing keyboard-safe sheet/dialog, then apply explicitly. The Logistics main category is itself a selectable service when it has no children; never invent a subcategory to enable saving.
+
+Logistics tracking: the in-transit rider card offers background tracking with a delivery-specific permission explanation, or Open location settings after refusal. It retains foreground-only fallback and stops location sharing after delivery/account changes. No dispatcher onboarding or test acknowledgement is added.

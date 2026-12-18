@@ -40,7 +40,7 @@ async function setup(role = 'user', screen = 'app/delivery-details.tsx', availab
     'expo-image': { Image: 'Image' }, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     'expo-router': { useLocalSearchParams: () => ({ id: 'delivery' }), useRouter: () => ({ push: route => state.routes.push(route), replace() {}, back() {}, canGoBack: () => true }) },
     '@/lib/api/logistics': { logisticsApi, ...models }, '@/lib/auth/auth-context': { useAuth: () => ({ user: { _id: 'account' }, accountType: role }) }, '@/components/logistics/delivery-map': { DeliveryMap: () => null },
-    '@/context/DeliveryTrackingContext': { useDeliveryTracking: () => ({ enable: async () => {state.trackingEnabled++;}, error: '' }) },
+    '@/context/DeliveryTrackingContext': { useDeliveryTracking: () => ({ enable: async () => {state.trackingEnabled++;}, finish: async () => {}, enableBackground: async () => {}, backgroundEnabled: false, needsSettings: false, error: '' }) },
     '@/lib/api/client': { api: { post: async () => ({}) } }, '@/lib/api/chat': { createOrGetConversation: async body => {state.requests.push({ action: 'chat', body });return { conversation: { _id: 'conversation' } };} },
   };
   const Screen = load(screen, mocks).default;

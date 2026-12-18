@@ -43,6 +43,21 @@ export function setAuthRefreshHandler(handler: (() => Promise<string | null>) | 
   authRefreshHandler = handler;
 }
 
+/** Renew a pinned background request through the same single-flight session renewal as foreground requests. */
+export async function refreshApiToken(expectedToken: string): Promise<string | null> {
+  if (authToken !== expectedToken || !authRefreshHandler) return null;
+  const version = authSessionVersion;
+  if (!refreshPromise || refreshSessionVersion !== version) {
+    const pending = authRefreshHandler().finally(() => {
+      if (refreshPromise === pending) refreshPromise = null;
+    });
+    refreshPromise = pending;
+    refreshSessionVersion = version;
+  }
+  const renewed = await refreshPromise;
+  return version === authSessionVersion ? renewed : null;
+}
+
 export class ApiError extends Error {
   /** HTTP status code, or 0 for network/transport failures. */
   readonly status: number;

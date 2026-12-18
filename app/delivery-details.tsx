@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Platform,
   Modal,
   Pressable,
   Share,
@@ -408,14 +409,20 @@ export default function DeliveryDetails() {
       {rider && delivery.stage === "in_transit" && (
         <View style={s.section}>
           <Text style={s.muted}>
-            Keep TaskHub open, mobile data and location on until you deliver the
-            parcel.
+            {sharing.backgroundEnabled
+              ? "Keep mobile data and location on until delivery. Do not force-close TaskHub."
+              : "Allow background location to keep sharing when you open Google Maps or lock your phone. Otherwise, keep TaskHub open during delivery."}
           </Text>
           {sharing.error && <Text style={s.error}>{sharing.error}</Text>}
           <DeliveryButton outline onPress={sharing.enable}>
             Enable live location
           </DeliveryButton>
-          <DeliveryButton disabled={disabled} onPress={() => run("delivered")}>
+          {Platform.OS !== "web" && !sharing.backgroundEnabled && (
+            <DeliveryButton outline onPress={sharing.needsSettings ? () => Linking.openSettings() : sharing.enableBackground}>
+              {sharing.needsSettings ? "Open location settings" : "Allow background tracking"}
+            </DeliveryButton>
+          )}
+          <DeliveryButton disabled={disabled} onPress={async () => { if (await run("delivered")) await sharing.finish(id); }}>
             Mark delivered
           </DeliveryButton>
         </View>

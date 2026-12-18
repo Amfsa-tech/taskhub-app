@@ -23,8 +23,30 @@ function persistSession<T>(write: () => Promise<T>): Promise<T> {
   return next;
 }
 
+// Session credentials must remain readable for an explicitly enabled delivery while locked.
+// Transaction biometric secrets use their own storage and are unaffected.
+function setSessionItem(key: string, value: string): Promise<void> {
+  return SecureStore.setItemAsync(key, value, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  });
+}
+
+/** Migrate an existing rider session while the phone is unlocked, without changing identity. */
+export function prepareBackgroundSession(accountId: string): Promise<boolean> {
+  return persistSession(async () => {
+    const keys = [TOKEN_KEY, REFRESH_TOKEN_KEY, TYPE_KEY, USER_KEY, ACTIVITY_KEY];
+    const values = await Promise.all(keys.map(key => SecureStore.getItemAsync(key)));
+    let owner: { _id?: string } | null = null;
+    try { owner = JSON.parse(values[3] || 'null'); } catch { return false; }
+    if (!values[0] || values[2] !== 'tasker' || owner?._id !== accountId) return false;
+    await Promise.all(keys.map((key, index) => values[index] === null
+      ? Promise.resolve() : setSessionItem(key, values[index]!)));
+    return true;
+  });
+}
+
 export async function saveSessionActivity(): Promise<void> {
-  await SecureStore.setItemAsync(ACTIVITY_KEY, String(Date.now()));
+  await setSessionItem(ACTIVITY_KEY, String(Date.now()));
 }
 
 export interface StoredSession {
@@ -54,34 +76,34 @@ function minimalUser(user: AuthUser): Partial<AuthUser> {
 
 export async function saveSession(session: StoredSession): Promise<void> {
   await persistSession(() => Promise.all([
-    SecureStore.setItemAsync(TOKEN_KEY, session.token),
+    setSessionItem(TOKEN_KEY, session.token),
     session.refreshToken
-      ? SecureStore.setItemAsync(REFRESH_TOKEN_KEY, session.refreshToken)
+      ? setSessionItem(REFRESH_TOKEN_KEY, session.refreshToken)
       : SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
-    SecureStore.setItemAsync(TYPE_KEY, session.accountType),
+    setSessionItem(TYPE_KEY, session.accountType),
     saveSessionActivity(),
     session.user
-      ? SecureStore.setItemAsync(USER_KEY, JSON.stringify(minimalUser(session.user)))
+      ? setSessionItem(USER_KEY, JSON.stringify(minimalUser(session.user)))
       : SecureStore.deleteItemAsync(USER_KEY),
   ]).then(() => {}));
 }
 
 export async function saveUser(user: AuthUser): Promise<void> {
-  await SecureStore.setItemAsync(USER_KEY, JSON.stringify(minimalUser(user)));
+  await setSessionItem(USER_KEY, JSON.stringify(minimalUser(user)));
 }
 
 /** Persist just a renewed token, leaving account type and user untouched. */
 export async function saveToken(token: string): Promise<void> {
-  await persistSession(() => SecureStore.setItemAsync(TOKEN_KEY, token));
+  await persistSession(() => setSessionItem(TOKEN_KEY, token));
 }
 
 export async function saveTokens(token: string, refreshToken?: string, expectedToken?: string | null): Promise<boolean> {
   return persistSession(async () => {
     if (expectedToken !== undefined && await SecureStore.getItemAsync(TOKEN_KEY) !== expectedToken) return false;
     await Promise.all([
-      SecureStore.setItemAsync(TOKEN_KEY, token),
+      setSessionItem(TOKEN_KEY, token),
       refreshToken
-        ? SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken)
+        ? setSessionItem(REFRESH_TOKEN_KEY, refreshToken)
         : Promise.resolve(),
     ]);
     return true;

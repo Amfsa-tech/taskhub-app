@@ -8,12 +8,19 @@ import { act, create } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const require = createRequire(import.meta.url);
-async function setup(available = true) {
-  const state = { stage: 'awaiting_pickup', gps: 0, sends: 0, ended: false, auth: { user: { _id: 'rider' }, accountType: 'tasker' }, appState: null };
+async function setup(available = true, background = false) {
+  const state = { backgroundStarts: 0, backgroundStops: 0, backgroundRunning: false, terminal: false, stage: 'awaiting_pickup', gps: 0, sends: 0, ended: false, auth: { user: { _id: 'rider' }, accountType: 'tasker' }, appState: null };
   const mocks = {
     react: React, '@tanstack/react-query': { useQuery },
-    'react-native': { AppState: { currentState: 'active', addEventListener: (_, listener) => { state.appState = listener; return { remove() {} }; } } },
-    'expo-location': { Accuracy: { High: 1 }, getForegroundPermissionsAsync: async () => ({ granted: true }), requestForegroundPermissionsAsync: async () => ({ granted: true }), getCurrentPositionAsync: async () => {state.gps++; return { coords: { latitude: 6.5, longitude: 3.3 } };} },
+    'react-native': { Platform: { OS: 'ios' }, AppState: { currentState: 'active', addEventListener: (_, listener) => { state.appState = listener; return { remove() {} }; } } },
+    'expo-location': { Accuracy: { High: 1 }, getBackgroundPermissionsAsync: async () => ({ granted: background, canAskAgain: true }), getForegroundPermissionsAsync: async () => ({ granted: true }), requestForegroundPermissionsAsync: async () => ({ granted: true }), getCurrentPositionAsync: async () => {state.gps++; return { coords: { latitude: 6.5, longitude: 3.3 } };} },
+    '@/lib/auth/storage': { prepareBackgroundSession: async () => true },
+    '@/lib/delivery-background': {
+      deliveryTrackingEnded: async () => state.terminal,
+      startBackgroundDelivery: async () => {state.backgroundStarts++;state.backgroundRunning=true;return true;},
+      stopBackgroundDelivery: async () => {state.backgroundStops++;state.backgroundRunning=false;},
+      finishBackgroundDelivery: async () => {state.terminal=true;state.backgroundRunning=false;},
+    },
     '@/lib/auth/auth-context': { useAuth: () => state.auth },
     '@/lib/api/logistics': { logisticsApi: { config: async () => ({ available }), list: async () => ({ data: [{ id: 'delivery', stage: state.stage }] }), action: async () => {state.sends++; if (state.ended) throw { body: { code: 'TRACKING_ENDED' } };} } },
   };
@@ -54,4 +61,18 @@ test('an ongoing delivery continues tracking when the category is disabled for n
   const app = await setup(false);
   try { app.state.stage = 'in_transit'; await app.refresh(); assert.equal(app.state.sends, 1); }
   finally { await app.close(); }
+});
+
+test('background service survives Maps/app backgrounding and stops after delivery or role changes', async () => {
+  const app = await setup(true, true);
+  try {
+    app.state.stage = 'in_transit'; await app.refresh();
+    assert.equal(app.state.backgroundRunning, true); assert.equal(app.state.gps, 0);
+    const stops = app.state.backgroundStops;
+    await act(async () => app.state.appState('background')); await app.settle();
+    assert.equal(app.state.backgroundRunning, true); assert.equal(app.state.backgroundStops, stops);
+    await act(async () => app.state.appState('active')); await app.settle();
+    app.state.auth = { user: { _id: 'customer' }, accountType: 'user' }; await app.rerender();
+    assert.equal(app.state.backgroundRunning, false);
+  } finally { await app.close(); }
 });
