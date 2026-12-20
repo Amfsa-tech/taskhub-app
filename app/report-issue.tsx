@@ -1,3 +1,4 @@
+import { reportTask } from '@/lib/api/tasks';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -54,7 +55,7 @@ export default function ReportIssueScreen() {
 
   const send = useMutation({
     mutationFn: () =>
-      submitSupportRequest({
+      taskId ? reportTask(taskId, selected, details) : submitSupportRequest({
         category: selected,
         subject: taskTitle ? `Issue with ${taskTitle}` : selected,
         message: buildIssueReportMessage({

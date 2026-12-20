@@ -1,3 +1,4 @@
+import { CANCELLATION_REASONS, cancellationReasonValue, cancellationMessage, cancellationReasonLabel, canCancelTask } from '@/lib/task-cancellation';
 import { KeyboardFormSheet, workNoteStyle } from '@/components/taskhub/keyboard-form-sheet';
 import { showTaskActionError } from '@/lib/task-identity-alert';
 import { buildTimeline } from '@/lib/task-timeline';
@@ -40,14 +41,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 const PopperImage = require('@/assets/images/party_popper_3d.png');
-const CANCELLATION_REASONS = [
-  'Changed my mind',
-  'Found Someone else',
-  'Task no longer needed',
-  'Budget Issues',
-  'Tasker was unresponsive',
-  'Others',
-] as const;
 
 const COLORS = {
   canvas: '#f9f9fb',
@@ -86,7 +79,7 @@ export default function TrackTaskScreen() {
 
   const [statusSheetVisible, setStatusSheetVisible] = useState(false);
   const [cancelSheetVisible, setCancelSheetVisible] = useState(false);
-  const [cancellationReason, setCancellationReason] = useState<string>('Changed my mind');
+  const [cancellationReason, setCancellationReason] = useState<string>('');
   const [customCancellationReason, setCustomCancellationReason] = useState('');
   const [completionNote, setCompletionNote] = useState('');
   const [completionProof, setCompletionProof] = useState<PickedImage[]>([]);
@@ -155,16 +148,15 @@ export default function TrackTaskScreen() {
 
   const cancel = useMutation({
     mutationFn: (reason: string) => changeTaskStatus(id as string, 'cancelled', reason),
-    onSuccess: async () => {
+    onSuccess: async (response) => {
       setCancelSheetVisible(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: ['wallet'] }),
       ]);
-      Alert.alert('Task cancelled', 'Any funds held in escrow have been returned to your wallet.');
+      Alert.alert('Task cancelled', cancellationMessage(response.refundedAmount));
     },
-    onError: (err) =>
-      Alert.alert('Could not cancel', err instanceof Error ? err.message : 'Please try again.'),
+    onError: (err) => { if ((err as { status?: number }).status === 409) { setCancelSheetVisible(false); void queryClient.invalidateQueries({ queryKey: ['tasks'] }); } Alert.alert('Could not cancel', err instanceof Error ? err.message : 'Please try again.'); },
   });
 
   const rate = useMutation({
@@ -178,7 +170,7 @@ export default function TrackTaskScreen() {
       Alert.alert('Could not submit review', err instanceof Error ? err.message : 'Please try again.'),
   });
 
-  const confirmCancel = () => setCancelSheetVisible(true);
+  const confirmCancel = () => { setCancellationReason(''); setCustomCancellationReason(''); setCancelSheetVisible(true); };
 
   // ---- Loading / error / missing id ----
   if (!id || taskQ.isLoading || taskQ.isError || !task) {
@@ -215,7 +207,16 @@ export default function TrackTaskScreen() {
   const timeline = buildTimeline(task);
   const taskerName = taskerDisplayName(task);
   const escrowHeld = Boolean(task.escrowStatus && task.escrowStatus !== 'not_held');
-  const canCancel = ['open', 'assigned', 'in-progress'].includes(task.status);
+  const canCancel = canCancelTask(task.status);
+
+  if (isTasker && ['cancelled', 'closed'].includes(task.status)) {
+    const reason = cancellationReasonLabel(task.cancellationReason);
+    return <View style={styles.fullscreenCenter}>
+      <Text style={styles.completedTitle}>{task.status === 'cancelled' ? 'Cancelled by the customer' : 'Task closed'}</Text>
+      {task.status === 'cancelled' && reason && <Text style={styles.statsText}>{reason}</Text>}
+      <PrimaryButton label="Back to Jobs" onPress={() => router.back()} />
+    </View>;
+  }
 
   // ---- Terminal state: completed ----
   if (task.status === 'completed') {
@@ -495,15 +496,15 @@ export default function TrackTaskScreen() {
             <Text style={styles.cancelTitle}>Cancel Task</Text>
             <Text style={styles.cancelHelp}>Choose a reason. Any held escrow will be returned to your wallet.</Text>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.cancelReasons}>
-              {CANCELLATION_REASONS.map((reason) => (
+              {CANCELLATION_REASONS.map(({ value: reason, label }) => (
                 <Pressable key={reason} accessibilityRole="radio" accessibilityState={{ checked: cancellationReason === reason }}
                   onPress={() => setCancellationReason(reason)}
                   style={[styles.cancelReasonRow, cancellationReason === reason && styles.cancelReasonSelected]}>
-                  <Text style={styles.cancelReasonText}>{reason}</Text>
+                  <Text style={styles.cancelReasonText}>{label}</Text>
                   <Ionicons name={cancellationReason === reason ? 'radio-button-on' : 'radio-button-off'} size={21} color={COLORS.brand} />
                 </Pressable>
               ))}
-              {cancellationReason === 'Others' && (
+              {cancellationReason === 'other' && (
                 <TextInput accessibilityLabel="Your cancellation reason" value={customCancellationReason}
                   onChangeText={setCustomCancellationReason} multiline maxLength={500}
                   placeholder="Tell us why you are cancelling" placeholderTextColor={COLORS.textSecondary}
@@ -511,9 +512,9 @@ export default function TrackTaskScreen() {
               )}
             </ScrollView>
             <Pressable accessibilityRole="button"
-              disabled={cancel.isPending || (cancellationReason === 'Others' && !customCancellationReason.trim())}
-              style={[styles.cancelConfirm, (cancel.isPending || (cancellationReason === 'Others' && !customCancellationReason.trim())) && { opacity: 0.5 }]}
-              onPress={() => cancel.mutate(cancellationReason === 'Others' ? customCancellationReason.trim() : cancellationReason)}>
+              disabled={cancel.isPending || (!cancellationReason || (cancellationReason === 'other' && !customCancellationReason.trim()))}
+              style={[styles.cancelConfirm, (cancel.isPending || (!cancellationReason || (cancellationReason === 'other' && !customCancellationReason.trim()))) && { opacity: 0.5 }]}
+              onPress={() => cancel.mutate(cancellationReasonValue(cancellationReason, customCancellationReason))}>
               {cancel.isPending ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.cancelConfirmText}>Confirm Cancellation</Text>}
             </Pressable>
             <Pressable accessibilityRole="button" disabled={cancel.isPending}

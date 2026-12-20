@@ -1,3 +1,4 @@
+import { requireCancellationReason } from '@/lib/task-cancellation';
 import { taskCategoryLabel, taskLocationLabel } from '@/lib/task-presentation';
 import { requireTaskDescription, taskPosterId } from '@/lib/task-content';
 import { isUrgent } from '@/lib/task-urgency';
@@ -477,9 +478,9 @@ export function getMyRoleReviews(signal?: AbortSignal) {
 
 /** Change a task's status as the owner (e.g. cancel an open/assigned task). */
 export function changeTaskStatus(id: string, status: TaskStatus, cancellationReason?: string) {
-  return api.patch<{ status: string; message: string; task: Task }>(
+  return api.patch<{ status: string; message: string; refundedAmount?: number; task: Task }>(
     `/api/tasks/${id}/status`,
-    { status, ...(cancellationReason ? { cancellationReason } : {}) },
+    { status, ...(status === 'cancelled' ? { cancellationReason: requireCancellationReason(cancellationReason) } : {}) },
   );
 }
 
@@ -614,8 +615,8 @@ export function confirmTaskCompletion(id: string) {
 }
 
 /**
- * Delete a task. Owner-only, and refused (400) once the task is `in-progress`
- * or `completed` — cancel those instead.
+ * Owner-only deletion. Submitted work cannot be deleted; the server returns
+ * 409 TASK_AWAITING_CONFIRMATION. In-progress and completed work are also protected.
  */
 export function deleteTask(id: string) {
   return api.delete<{ status: string; message: string }>(`/api/tasks/${id}`);
@@ -823,4 +824,12 @@ export const ACTIVE_TASK_STATUSES: TaskStatus[] = [
 
 export function isActiveTask(task: Task): boolean {
   return ACTIVE_TASK_STATUSES.includes(task.status);
+}
+
+/** Report a specific task through the structured moderation endpoint. */
+export function reportTask(taskId: string, reason: string, description: string) {
+  if (!taskId || !reason.trim()) throw new Error('Choose an issue to report.');
+  return api.post<{ status: string; message: string }>('/api/tasks/report', {
+    targetType: 'task', targetId: taskId, reason: reason.trim(), description: description.trim(),
+  });
 }

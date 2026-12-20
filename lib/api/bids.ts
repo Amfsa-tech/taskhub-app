@@ -128,7 +128,7 @@ export type BidStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
 /** A bid as returned by `GET /api/bids/tasker/bids` (task is partially populated). */
 export interface TaskerBid {
   _id: string;
-  task: Pick<Task, '_id' | 'title' | 'description' | 'budget' | 'status' | 'createdAt' | 'deadline' | 'mainCategory' | 'subCategory' | 'biddingClosed' | 'bidSelectionEndsAt'> | null;
+  task: Pick<Task, '_id' | 'title' | 'description' | 'budget' | 'status' | 'createdAt' | 'deadline' | 'mainCategory' | 'subCategory' | 'biddingClosed' | 'bidSelectionEndsAt' | 'cancellationReason'> | null;
   amount: number;
   message?: string;
   status: BidStatus;

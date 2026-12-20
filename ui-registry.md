@@ -718,3 +718,7 @@ Riders use their existing tasker account and familiar offer/chat flow. Use actua
 Delivery workspaces retain two current-work tabs and a separate history action. Feed filters edit a draft in the existing keyboard-safe sheet/dialog, then apply explicitly. The Logistics main category is itself a selectable service when it has no children; never invent a subcategory to enable saving.
 
 Logistics tracking: the in-transit rider card offers background tracking with a delivery-specific permission explanation, or Open location settings after refusal. It retains foreground-only fallback and stops location sharing after delivery/account changes. No dispatcher onboarding or test acknowledgement is added.
+
+### Task cancellation confirmation
+
+Use the existing white rounded cancellation dialog with purple radio selection and a red Confirm Cancellation action. Keep Task dismisses without sending. Start with no reason selected; use the six API reason codes and require text for Others, capped at 500 characters. Confirm remains disabled until a valid choice is made and while sending. Display the actual returned refund amount only when positive. Hide Boost until an API exists, and hide Delete for submitted work. On iOS, dismiss the Actions sheet before presenting the reason dialog.

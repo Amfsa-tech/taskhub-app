@@ -1,3 +1,4 @@
+import { cancellationReasonLabel } from '@/lib/task-cancellation';
 import { LogisticsEntry } from '@/components/logistics/logistics-entry';
 import { KeyboardFormSheet, workNoteStyle } from '@/components/taskhub/keyboard-form-sheet';
 import { showTaskActionError } from '@/lib/task-identity-alert';
@@ -169,7 +170,7 @@ export default function TasksScreen({ history = false }: { history?: boolean } =
             const card = taskToCompletedCard(task);
             return <CompletedTaskCard key={task._id} task={card} onPress={() => openTask(task._id)} onHireAgain={() => setHireTaskerName(card.tasker.name)} onLeaveReview={() => setReviewTask({ id: task._id, taskerName: card.tasker.name, taskerAvatar: card.tasker.avatar })} onReceipt={() => router.push({ pathname: '/receipt', params: { id: task._id, context: 'task' } })} />;
           }
-          return <View key={task._id} style={{ gap: 6 }}><Text style={task.status === 'cancelled' ? styles.cancelledBadge : filterStyles.closedLabel}>{task.status === 'cancelled' ? 'Cancelled' : 'Closed'}</Text><TaskCard task={taskToCard(task)} onPress={() => openTask(task._id)} />{task.status === 'cancelled' && <Text style={styles.cancelledReason}>Reason: {task.cancellationReason?.trim() || 'No reason provided'}</Text>}</View>;
+          return <View key={task._id} style={{ gap: 6 }}><Text style={task.status === 'cancelled' ? styles.cancelledBadge : filterStyles.closedLabel}>{task.status === 'cancelled' ? 'Cancelled' : 'Closed'}</Text><TaskCard task={taskToCard(task)} onPress={() => openTask(task._id)} />{task.status === 'cancelled' && <Text style={styles.cancelledReason}>Reason: {cancellationReasonLabel(task.cancellationReason) || 'No reason provided'}</Text>}</View>;
         })}
       </ScrollView>
     </> : <ScrollView ref={pagerRef} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setTab(Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH) === 0 ? 'posted' : 'in_progress')} style={styles.flex}>
@@ -1005,8 +1006,9 @@ function taskToJob(task: Task): TaskerJob {
       price: formatNaira(task.budget),
       status: task.status,
       date: formatLongDate(task.updatedAt),
-      // The backend stores no cancellation reason, so the card omits it rather
-      // than inventing one.
+      cancelReason: task.status === 'cancelled'
+        ? cancellationReasonLabel(task.cancellationReason) || 'Cancelled by the customer'
+        : undefined,
     };
   }
 
@@ -1033,6 +1035,7 @@ function bidToJob(bid: TaskerBid): TaskerJob | null {
     price: formatNaira(bid.amount),
     clientName: 'Client',
     status: historyStatus(bid) === 'expired' ? 'expired' : historyStatus(bid) === 'not-selected' ? 'not_selected' : historyStatus(bid) === 'closed' ? 'closed' : historyStatus(bid) === 'cancelled' ? 'cancelled' : historyStatus(bid) === 'completed' ? 'completed' : invitation ? bid.taskerConfirmed ? 'escrow_pending' : 'invitation_received' : 'bid_sent',
+    cancelReason: bid.task.status === 'cancelled' ? cancellationReasonLabel(bid.task.cancellationReason) || 'Cancelled by the customer' : undefined,
     timeAgo: formatRelativeTime(bid.createdAt),
     bidText: invitation ? undefined : bid.message || undefined,
     invitationText: invitation ? bid.message || 'You have been invited to this task.' : undefined,

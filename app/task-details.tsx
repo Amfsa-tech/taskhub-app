@@ -1,3 +1,4 @@
+import { CANCELLATION_REASONS, cancellationReasonValue, cancellationMessage, canCancelTask, canDeleteTask, cancellationReasonLabel } from '@/lib/task-cancellation';
 import { showTaskActionError } from '@/lib/task-identity-alert';
 import { taskPosterId } from '@/lib/task-content';
 import { TaskExtras } from '@/components/taskhub/task-extras';
@@ -65,14 +66,6 @@ import {
 } from '@/lib/api/tasks';
 
 const SHIELD_IMAGE = require('@/assets/images/3d-shield.png');
-const CANCELLATION_REASONS = [
-  'Changed my mind',
-  'Found Someone else',
-  'Task no longer needed',
-  'Budget Issues',
-  'Tasker was unresponsive',
-  'Others',
-] as const;
 
 type HireContext =
   | { kind: 'accept'; bidId: string; name: string; avatar: string; price: string }
@@ -363,7 +356,7 @@ export default function TaskDetailsScreen() {
   const [acceptedSuccessVisible, setAcceptedSuccessVisible] = useState(false);
   const [withdrawModalVisible, setWithdrawModalVisible] = useState(false);
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
-  const [cancellationReason, setCancellationReason] = useState<string>('Changed my mind');
+  const [cancellationReason, setCancellationReason] = useState<string>('');
   const [customCancellationReason, setCustomCancellationReason] = useState('');
   const [editBidSheetVisible, setEditBidSheetVisible] = useState(false);
   const [bidUpdatedVisible, setBidUpdatedVisible] = useState(false);
@@ -424,17 +417,18 @@ export default function TaskDetailsScreen() {
 
   const cancelMutation = useMutation({
     mutationFn: (reason: string) => changeTaskStatus(id as string, 'cancelled', reason),
-    onSuccess: () => {
+    onSuccess: (response) => {
       setCancelModalVisible(false);
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      Alert.alert('Task cancelled', 'Your task has been cancelled.', [
+      queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      Alert.alert('Task cancelled', cancellationMessage(response.refundedAmount), [
         { text: 'OK', onPress: () => router.back() },
       ]);
     },
-    onError: (err) => Alert.alert('Could not cancel task', errorMessage(err)),
+    onError: (err) => { if ((err as { status?: number }).status === 409) { setCancelModalVisible(false); void queryClient.invalidateQueries({ queryKey: ['tasks'] }); } Alert.alert('Could not cancel task', errorMessage(err)); },
   });
 
-  const confirmCancel = () => setCancelModalVisible(true);
+  const confirmCancel = () => { setCancellationReason(''); setCustomCancellationReason(''); setCancelModalVisible(true); };
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteTask(id as string),
@@ -444,7 +438,7 @@ export default function TaskDetailsScreen() {
         { text: 'OK', onPress: () => router.back() },
       ]);
     },
-    onError: (err) => Alert.alert('Could not delete task', errorMessage(err)),
+    onError: (err) => { if ((err as { status?: number }).status === 409) void queryClient.invalidateQueries({ queryKey: ['tasks'] }); Alert.alert('Could not delete task', errorMessage(err)); },
   });
   const reopenMutation = useMutation({
     mutationFn: (deadline?: string) => reopenTask(id as string, deadline),
@@ -463,7 +457,7 @@ export default function TaskDetailsScreen() {
 
   // The backend refuses to delete once work has started; cancelling is the path
   // for those, and it also handles the escrow refund.
-  const canDelete = task ? !['in-progress', 'completed'].includes(task.status) : false;
+  const canDelete = canDeleteTask(task?.status);
 
   const confirmDelete = () =>
     Alert.alert(
@@ -619,7 +613,7 @@ export default function TaskDetailsScreen() {
     return <View style={[styles.container, { paddingTop: insets.top + 24, paddingHorizontal: 20 }]}>
       <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.actionsLink}>Back</Text></Pressable>
       <Text style={[styles.headerTitle, { marginTop: 24 }]}>Task unavailable</Text>
-      <Text style={styles.stateText}>This task is closed. Bids, invitations and hiring are unavailable.</Text>
+      <Text style={styles.stateText}>{task.status === 'cancelled' ? `Cancelled by the customer${cancellationReasonLabel(task.cancellationReason) ? `: ${cancellationReasonLabel(task.cancellationReason)}` : ''}` : 'This task is closed. Bids, invitations and hiring are unavailable.'}</Text>
     </View>;
   }
 
@@ -1404,8 +1398,8 @@ export default function TaskDetailsScreen() {
             visible={actionsVisible}
             onClose={() => setActionsVisible(false)}
             onEdit={task?.status === 'open' ? () => router.push({ pathname: '/edit-task' as any, params: { id: id as string } }) : undefined}
-            onCancel={task && ['open', 'assigned', 'in-progress'].includes(task.status) ? confirmCancel : undefined}
-            onDelete={canDelete ? confirmDelete : undefined}
+            onCancel={task && taskPosterId(task) === user?._id && canCancelTask(task.status) ? confirmCancel : undefined}
+            onDelete={canDelete && task && taskPosterId(task) === user?._id ? confirmDelete : undefined}
             onReport={() =>
               router.push({
                 pathname: '/report-issue',
@@ -1425,18 +1419,18 @@ export default function TaskDetailsScreen() {
                 <Text style={styles.dialogTitle}>Cancel Task</Text>
                 <Text style={styles.dialogSubtitle}>Choose a reason for cancelling this task.</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.cancelReasons}>
-                  {CANCELLATION_REASONS.map((reason) => (
+                  {CANCELLATION_REASONS.map(({ value: reason, label }) => (
                     <Pressable
                       key={reason}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: cancellationReason === reason }}
                       onPress={() => setCancellationReason(reason)}
                       style={[styles.cancelReasonRow, cancellationReason === reason && styles.cancelReasonSelected]}>
-                      <Text style={styles.cancelReasonText}>{reason}</Text>
+                      <Text style={styles.cancelReasonText}>{label}</Text>
                       <Ionicons name={cancellationReason === reason ? 'radio-button-on' : 'radio-button-off'} size={21} color={COLORS.brand} />
                     </Pressable>
                   ))}
-                  {cancellationReason === 'Others' && (
+                  {cancellationReason === 'other' && (
                     <TextInput
                       accessibilityLabel="Your cancellation reason"
                       value={customCancellationReason}
@@ -1451,10 +1445,10 @@ export default function TaskDetailsScreen() {
                 </ScrollView>
                 <Pressable
                   accessibilityRole="button"
-                  disabled={cancelMutation.isPending || (cancellationReason === 'Others' && !customCancellationReason.trim())}
+                  disabled={cancelMutation.isPending || (!cancellationReason || (cancellationReason === 'other' && !customCancellationReason.trim()))}
                   style={[styles.dialogButton, { backgroundColor: '#ef4444' },
-                    (cancelMutation.isPending || (cancellationReason === 'Others' && !customCancellationReason.trim())) && { opacity: 0.5 }]}
-                  onPress={() => cancelMutation.mutate(cancellationReason === 'Others' ? customCancellationReason.trim() : cancellationReason)}>
+                    (cancelMutation.isPending || (!cancellationReason || (cancellationReason === 'other' && !customCancellationReason.trim()))) && { opacity: 0.5 }]}
+                  onPress={() => cancelMutation.mutate(cancellationReasonValue(cancellationReason, customCancellationReason))}>
                   {cancelMutation.isPending ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.dialogButtonText}>Confirm Cancellation</Text>}
                 </Pressable>
                 <Pressable

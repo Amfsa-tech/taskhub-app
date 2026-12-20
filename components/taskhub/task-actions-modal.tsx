@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Platform, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const COLORS = {
@@ -15,7 +16,6 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   onEdit?: () => void;
-  onBoost?: () => void;
   onCancel?: () => void;
   /** Shown only when provided — the backend refuses to delete in-progress or completed tasks. */
   onDelete?: () => void;
@@ -26,15 +26,26 @@ export function TaskActionsModal({
   visible,
   onClose,
   onEdit,
-  onBoost,
   onCancel,
   onDelete,
   onReport,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const pendingAction = useRef<(() => void) | null>(null);
+  const openAction = (action: () => void) => {
+    // On iOS, wait for this native modal to finish dismissing before opening another.
+    if (Platform.OS === 'ios') pendingAction.current = action;
+    onClose();
+    if (Platform.OS !== 'ios') action();
+  };
+  const dismissed = () => {
+    const action = pendingAction.current;
+    pendingAction.current = null;
+    action?.();
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={dismissed}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={[styles.sheet, { marginBottom: insets.bottom + 16 }]} onPress={() => {}}>
           <View style={styles.header}>
@@ -46,33 +57,17 @@ export function TaskActionsModal({
             {onEdit ? <Pressable
               style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
               onPress={() => {
-                onClose();
-                onEdit();
+                openAction(onEdit);
               }}>
               <Ionicons name="pencil-outline" size={22} color={COLORS.textSecondary} />
               <Text style={styles.actionText}>Edit Task</Text>
             </Pressable> : null}
 
-            {/* Boost Task — only when the caller provides a real handler.
-                There's no boost feature on the backend yet, so no caller does. */}
-            {onBoost ? (
-              <Pressable
-                style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
-                onPress={() => {
-                  onClose();
-                  onBoost();
-                }}>
-                <Ionicons name="rocket-outline" size={22} color={COLORS.textSecondary} />
-                <Text style={styles.actionText}>Boost Task</Text>
-              </Pressable>
-            ) : null}
-
             {/* Cancel Task */}
             {onCancel ? <Pressable
               style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
               onPress={() => {
-                onClose();
-                onCancel();
+                openAction(onCancel);
               }}>
               <Ionicons name="close-circle-outline" size={22} color={COLORS.danger} />
               <Text style={styles.actionTextDanger}>Cancel task</Text>
@@ -83,8 +78,7 @@ export function TaskActionsModal({
               <Pressable
                 style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
                 onPress={() => {
-                  onClose();
-                  onDelete();
+                  openAction(onDelete);
                 }}>
                 <Ionicons name="trash-outline" size={22} color={COLORS.danger} />
                 <Text style={styles.actionTextDanger}>Delete task</Text>
@@ -95,8 +89,7 @@ export function TaskActionsModal({
             <Pressable
               style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
               onPress={() => {
-                onClose();
-                onReport?.();
+                if (onReport) openAction(onReport);
               }}>
               <Ionicons name="warning-outline" size={22} color={COLORS.danger} />
               <Text style={styles.actionTextDanger}>Report Issue</Text>
