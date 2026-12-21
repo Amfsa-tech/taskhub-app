@@ -10,7 +10,7 @@ function load(file, mocks = {}) { const module = { exports: {} }; const code = t
 function argumentsUnused() { throw new Error('Query hooks were not injected.'); }
 const model = load('lib/logistics.ts');
 const config = { available: true, minFee: 500, maxFee: 1000000 };
-const input = { packageItem: 'Documents', description: 'Deliver the sealed documents.', pickup: { address: 'A full pickup address' }, dropoff: { address: 'A full drop-off address' }, price: 1800 };
+const input = { packageItem: 'Documents', description: 'Deliver the sealed documents.', pickup: { address: 'A full pickup address' }, dropoff: { address: 'A full drop-off address' }, price: 1800, senderPhone: '08012345678', recipientPhone: '+234 801 234 5679' };
 test('delivery validation permits written addresses and enforces paired real coordinates and whole-naira bounds', () => {
   assert.deepEqual(model.validateDelivery(input, config), {});
   assert.ok(model.validateDelivery({ ...input, description: ' ' }, config).description);
@@ -60,4 +60,13 @@ test('wrong payment codes show attempts, lockout disables retries, and riders ne
     app.state.failure = { code: 'INVALID_PAYMENT_CODE', attemptsLeft: 3 }; await act(async () => app.value().run('payment-code', { code: '000000' })); assert.match(app.value().error, /3 attempts remaining/);
     app.state.failure = { code: 'PAYMENT_CODE_LOCKED', lockedUntil: new Date(Date.now() + 1_800_000).toISOString() }; await act(async () => app.value().run('payment-code', { code: '000000' })); assert.equal(app.value().codeLocked, true); assert.equal(app.state.codeReads, 0);
   } finally { await app.close(); }
+});
+
+test('delivery requires both contact numbers before proceeding', () => {
+  for (const field of ['senderPhone', 'recipientPhone']) {
+    for (const value of [undefined, '', '   ']) {
+      assert.ok(model.validateDelivery({ ...input, [field]: value }, config)[field]);
+    }
+  }
+  assert.deepEqual(model.validateDelivery({ ...input, recipientName: '' }, config), {});
 });

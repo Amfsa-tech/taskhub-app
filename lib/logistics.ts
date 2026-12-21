@@ -27,9 +27,9 @@ export type DeliveryInput = {
   dropoff: DeliveryPlace;
   price: number;
   vehicleType?: "bike" | "car";
-  senderPhone?: string;
+  senderPhone: string;
   recipientName?: string;
-  recipientPhone?: string;
+  recipientPhone: string;
 };
 export type Rider = {
   id: string;
@@ -176,6 +176,12 @@ export function validateDelivery(
     input.description.trim().length > 1000
   )
     errors.description = "Describe the package (5–1,000 characters).";
+  for (const [field, label] of [
+    ["senderPhone", "sender"],
+    ["recipientPhone", "receiver"],
+  ] as const) {
+    if (!input[field]?.trim()) errors[field] = `Enter the ${label} phone number.`;
+  }
   for (const key of ["pickup", "dropoff"] as const) {
     const place = input[key];
     if (place.address.trim().length < 5 || place.address.trim().length > 300)

@@ -269,7 +269,7 @@ export default function DeliveryPost() {
                   [
                     [
                       "senderPhone",
-                      "Sender number (optional)",
+                      "Sender number (required)",
                       "Enter sender phone number",
                     ],
                     [
@@ -279,7 +279,7 @@ export default function DeliveryPost() {
                     ],
                     [
                       "recipientPhone",
-                      "Receiver number (optional)",
+                      "Receiver number (required)",
                       "Enter receiver phone number",
                     ],
                   ] as const
