@@ -2,10 +2,23 @@ import PickupPin from "@/assets/icons/logistics/pickup.svg";
 import DropoffPin from "@/assets/icons/logistics/dropoff.svg";
 import LocationCaret from "@/assets/icons/logistics/caret-down.svg";
 import { useState, useRef } from "react";
-import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  Text,
+  View,
+  Platform,
+} from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
+import {
+  ADDRESS_GUIDANCE,
+  LOCATION_GUIDANCE,
+  AddressLookupError,
+  locationFailureMessage,
+} from "@/lib/delivery-location";
 import {
   logisticsApi,
   validateDelivery,
@@ -59,7 +72,7 @@ export default function DeliveryPost() {
     const results = await Location.reverseGeocodeAsync({ latitude, longitude });
     const result = results[0];
     if (!result)
-      throw new Error(
+      throw new AddressLookupError(
         "Could not find this address. Please type the full address.",
       );
     const address = [
@@ -84,11 +97,17 @@ export default function DeliveryPost() {
     setFinding(true);
     setLocationError("");
     try {
-      if (current) {
+      if (current || Platform.OS === "android") {
         const permission = await Location.requestForegroundPermissionsAsync();
         if (!permission.granted)
-          throw new Error(
-            "Location access was not allowed. You can type the address instead.",
+          throw new AddressLookupError(
+            "Allow location access for TaskHub in your device settings, or type the address manually.",
+          );
+      }
+      if (current) {
+        if (!(await Location.hasServicesEnabledAsync()))
+          throw new AddressLookupError(
+            "Turn on your device's location services and try again, or type the address manually.",
           );
         const { coords } = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
@@ -96,18 +115,16 @@ export default function DeliveryPost() {
         await reverse(coords.latitude, coords.longitude);
       } else {
         if (place.address.trim().length < 5)
-          throw new Error("Enter the full address first.");
+          throw new AddressLookupError("Enter the full address first.");
         const results = await Location.geocodeAsync(place.address);
         if (!results[0])
-          throw new Error(
+          throw new AddressLookupError(
             "Address not found. You can save the typed address instead.",
           );
         await reverse(results[0].latitude, results[0].longitude);
       }
     } catch (error) {
-      setLocationError(
-        error instanceof Error ? error.message : "Could not find location.",
-      );
+      setLocationError(locationFailureMessage(error, true));
     } finally {
       setFinding(false);
     }
@@ -404,15 +421,22 @@ export default function DeliveryPost() {
           label="Full address"
           value={place.address}
           maxLength={300}
-          onChangeText={(address) => setPlace({ address })}
+          editable={!finding}
+          accessibilityHint={ADDRESS_GUIDANCE}
+          onChangeText={(address) => {
+            setPlace({ address });
+            setLocationError("");
+          }}
           placeholder="Enter new address"
         />
+        <Text style={s.muted}>{ADDRESS_GUIDANCE}</Text>
+        <Text style={s.muted}>{LOCATION_GUIDANCE}</Text>
         <DeliveryButton outline disabled={finding} onPress={() => locate(true)}>
           Use your current location
         </DeliveryButton>
         <DeliveryButton
           outline
-          disabled={finding}
+          disabled={finding || place.address.trim().length < 5}
           onPress={() => locate(false)}
         >
           Find address on map
@@ -421,6 +445,7 @@ export default function DeliveryPost() {
           location={place}
           onSelect={async (latitude, longitude) => {
             try {
+              setLocationError("");
               await reverse(latitude, longitude);
             } catch {
               setLocationError(
@@ -433,7 +458,8 @@ export default function DeliveryPost() {
         <DeliveryButton
           disabled={finding || place.address.trim().length < 5}
           onPress={() => {
-            if (editing) update(editing, place);
+            if (editing)
+              update(editing, { ...place, address: place.address.trim() });
             setEditing(null);
           }}
         >
