@@ -27,7 +27,8 @@ import { Headset } from '@/components/icons/headset';
 import { setPendingEmailLogin } from '@/lib/auth/pending-email-login';
 import { referralCodeValue, referralFieldError } from '@/lib/referral-code';
 import { emailDomainTypoMessage } from '@/lib/email-errors';
-import { signupAgeError } from '@/lib/auth/age';
+import { latestSignupBirthDate, signupAgeError } from '@/lib/auth/age';
+import { DateField } from '@/components/taskhub/date-field';
 import { registerUser } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { COUNTRIES, setSelectedCountry, useSelectedCountry } from '@/lib/onboarding/country';
@@ -296,13 +297,20 @@ export default function CreateAccountScreen() {
               </>
             ) : null}
             {!isTasker && !isLinkedRoleCreation ? (
-              <Field
-                label="Date of birth"
-                placeholder="YYYY-MM-DD"
-                value={dateOfBirth}
-                onChangeText={setDateOfBirth}
-                keyboardType="numbers-and-punctuation"
-              />
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Date of birth</Text>
+                <DateField
+                  value={dateOfBirth}
+                  onChange={setDateOfBirth}
+                  placeholder="Select your date of birth"
+                  accessibilityLabel="Date of birth"
+                  style={styles.input}
+                  textColor={COLORS.textPrimary}
+                  placeholderColor={COLORS.placeholder}
+                  maximumDate={latestSignupBirthDate()}
+                  defaultDate={latestSignupBirthDate()}
+                />
+              </View>
             ) : null}
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Country</Text>

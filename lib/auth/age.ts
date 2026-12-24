@@ -21,6 +21,11 @@ export function signupAge(value: string, today = new Date()): number | null {
   return age;
 }
 
+/** The latest date of birth that still satisfies the 18+ rule, for a date picker's maximumDate. */
+export function latestSignupBirthDate(today = new Date()): Date {
+  return new Date(today.getFullYear() - MINIMUM_SIGNUP_AGE, today.getMonth(), today.getDate());
+}
+
 export function signupAgeError(value: string, today = new Date()): string | null {
   const age = signupAge(value, today);
   if (age === null) return 'Enter a valid date of birth as YYYY-MM-DD, e.g. 2002-04-15.';

@@ -23,7 +23,8 @@ import { Headset } from '@/components/icons/headset';
 import { setPendingEmailLogin } from '@/lib/auth/pending-email-login';
 import { referralCodeValue, referralFieldError } from '@/lib/referral-code';
 import { emailDomainTypoMessage } from '@/lib/email-errors';
-import { signupAgeError } from '@/lib/auth/age';
+import { latestSignupBirthDate, signupAgeError } from '@/lib/auth/age';
+import { DateField } from '@/components/taskhub/date-field';
 import { registerTasker } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { clearPendingAppleSignup, getPendingAppleSignup } from '@/lib/auth/apple';
@@ -248,14 +249,20 @@ export default function TaskerDetailsScreen() {
               autoCapitalize="none"
             />
             {!isLinkedRole && (
-              <Field
-                label="Date of birth"
-                placeholder="YYYY-MM-DD"
-                value={dateOfBirth}
-                onChangeText={setDateOfBirth}
-                keyboardType="numbers-and-punctuation"
-                autoCapitalize="none"
-              />
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Date of birth</Text>
+                <DateField
+                  value={dateOfBirth}
+                  onChange={setDateOfBirth}
+                  placeholder="Select your date of birth"
+                  accessibilityLabel="Date of birth"
+                  style={styles.input}
+                  textColor={COLORS.textPrimary}
+                  placeholderColor={COLORS.placeholder}
+                  maximumDate={latestSignupBirthDate()}
+                  defaultDate={latestSignupBirthDate()}
+                />
+              </View>
             )}
             <Field
               label="State of residence"

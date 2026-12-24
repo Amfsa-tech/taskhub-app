@@ -21,7 +21,8 @@ import { ArrowLeft } from '@/components/icons/arrow-left';
 import { CaretDown } from '@/components/icons/caret-down';
 import { Check } from '@/components/icons/check';
 import { referralCodeValue, referralFieldError } from '@/lib/referral-code';
-import { signupAgeError } from '@/lib/auth/age';
+import { latestSignupBirthDate, signupAgeError } from '@/lib/auth/age';
+import { DateField } from '@/components/taskhub/date-field';
 import { useAuth } from '@/lib/auth/auth-context';
 import { clearPendingAppleSignup, getPendingAppleSignup } from '@/lib/auth/apple';
 import { clearPendingGoogleSignup, getPendingGoogleSignup } from '@/lib/auth/google';
@@ -179,15 +180,16 @@ export default function GoogleCompleteSignupScreen() {
             </View>
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Date of birth</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={COLORS.placeholder}
+              <DateField
                 value={dateOfBirth}
-                onChangeText={setDateOfBirth}
-                keyboardType="numbers-and-punctuation"
-                autoCapitalize="none"
-                autoCorrect={false}
+                onChange={setDateOfBirth}
+                placeholder="Select your date of birth"
+                accessibilityLabel="Date of birth"
+                style={styles.input}
+                textColor={COLORS.textPrimary}
+                placeholderColor={COLORS.placeholder}
+                maximumDate={latestSignupBirthDate()}
+                defaultDate={latestSignupBirthDate()}
               />
             </View>
 

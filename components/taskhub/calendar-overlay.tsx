@@ -2,14 +2,23 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+/** Format a Date as the backend's YYYY-MM-DD, using local calendar parts. */
+export function formatYmd(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 /** Present the calendar above the page without a compact date-chip step. */
-export function CalendarOverlay({ value, minimumDate, onSelect, onDismiss }: {
+export function CalendarOverlay({ value, minimumDate, maximumDate, onSelect, onDismiss }: {
   value: Date;
   minimumDate?: Date;
+  maximumDate?: Date;
   onSelect: (date: Date) => void;
   onDismiss: () => void;
 }) {
-  const [initialValue] = useState(() => new Date(Math.max(value.getTime(), minimumDate?.getTime() ?? -Infinity)));
+  const [initialValue] = useState(() => {
+    const lowerBounded = Math.max(value.getTime(), minimumDate?.getTime() ?? -Infinity);
+    return new Date(Math.min(lowerBounded, maximumDate?.getTime() ?? Infinity));
+  });
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   const completedRef = useRef(false);
@@ -36,7 +45,7 @@ export function CalendarOverlay({ value, minimumDate, onSelect, onDismiss }: {
     if (Platform.OS === 'ios') setClosing(true);
     else complete();
   };
-  const calendar = <DateTimePicker mode="date" value={initialValue} minimumDate={minimumDate}
+  const calendar = <DateTimePicker mode="date" value={initialValue} minimumDate={minimumDate} maximumDate={maximumDate}
     display={Platform.OS === 'ios' ? 'inline' : 'calendar'} themeVariant="light"
     onChange={(event, date) => close(event.type === 'set' && date ? date : null)} />;
 
