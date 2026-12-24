@@ -4,16 +4,24 @@ module.exports = ({ config }) => {
   const mode = process.env.EAS_BUILD_PROFILE === 'development' ? 'development' : 'production';
   return {
     ...config,
-    plugins: [...(config.plugins || []), ['expo-location', { locationWhenInUsePermission: 'Allow TaskHub to use your location for parcel pickup and live delivery tracking.', locationAlwaysAndWhenInUsePermission: 'Allow TaskHub to share your location with the sender during an active delivery, including when using maps or when the screen is locked.', isIosBackgroundLocationEnabled: true, isAndroidBackgroundLocationEnabled: true, isAndroidForegroundServiceEnabled: true }]],
+    plugins: [
+      ...(config.plugins || []),
+      ['expo-location', { locationWhenInUsePermission: 'Allow TaskHub to use your location for parcel pickup and live delivery tracking.', locationAlwaysAndWhenInUsePermission: 'Allow TaskHub to share your location with the sender during an active delivery, including when using maps or when the screen is locked.', isIosBackgroundLocationEnabled: true, isAndroidBackgroundLocationEnabled: true, isAndroidForegroundServiceEnabled: true }],
+      // react-native-maps >=1.26 ships its own config plugin. It wires the
+      // Google Maps SDK into the iOS AppDelegate + Info.plist (GMSApiKey) and the
+      // Android manifest meta-data, and pulls in the Google Maps pods so the iOS
+      // build compiles under static frameworks. Keys come from EAS env vars.
+      ['react-native-maps', { iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_IOS_API_KEY, androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY }],
+    ],
     extra: { ...config.extra, googleMaps: { android: Boolean(process.env.GOOGLE_MAPS_ANDROID_API_KEY), ios: Boolean(process.env.GOOGLE_MAPS_IOS_API_KEY) } },
     android: {
       ...config.android,
-      ...(process.env.GOOGLE_MAPS_ANDROID_API_KEY ? { config: { ...config.android?.config, googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY } } } : {}),
+      // Google Maps Android API key is now set by the react-native-maps plugin.
       ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
     },
     ios: {
       ...config.ios,
-      ...(process.env.GOOGLE_MAPS_IOS_API_KEY ? { config: { ...config.ios?.config, googleMapsApiKey: process.env.GOOGLE_MAPS_IOS_API_KEY } } : {}),
+      // Google Maps iOS API key (GMSApiKey) is now set by the react-native-maps plugin.
       entitlements: { ...config.ios?.entitlements, 'aps-environment': mode },
     },
   };
