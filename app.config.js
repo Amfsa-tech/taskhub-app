@@ -16,8 +16,12 @@ module.exports = ({ config }) => {
     extra: { ...config.extra, googleMaps: { android: Boolean(process.env.GOOGLE_MAPS_ANDROID_API_KEY), ios: Boolean(process.env.GOOGLE_MAPS_IOS_API_KEY) } },
     android: {
       ...config.android,
-      // Google Maps Android API key is now set by the react-native-maps plugin.
-      ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
+      // Google Maps Android API key is set by the react-native-maps plugin.
+      // google-services.json comes from app.json (./google-services.json, committed) on
+      // BOTH local machines and EAS, so the fingerprint runtime version matches. Do NOT
+      // override it with the GOOGLE_SERVICES_JSON EAS secret: that file diverged from the
+      // committed one, which caused an expo-updates runtime-version mismatch that failed
+      // every Android production build in the Configure expo-updates phase.
     },
     ios: {
       ...config.ios,
