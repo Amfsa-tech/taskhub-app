@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "633579233296",
+    "project_id": "taskhub-connect-31a2d",
+    "storage_bucket": "taskhub-connect-31a2d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:633579233296:android:855ed9d6d0c891bbb66a95",
+        "android_client_info": {
+          "package_name": "com.taskhub.connect"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCI3dQGSvi71D7HGC2CGlwV_jiBkTu52HU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
