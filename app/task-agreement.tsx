@@ -3,7 +3,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { taskFundingInsufficient } from '@/lib/task-funding';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/taskhub/primary-button';
@@ -79,9 +81,14 @@ export default function TaskAgreementScreen() {
         Alert.alert('Offer selection ended', err.message, [{ text: 'Close', style: 'cancel' }, { text: 'Reopen task', onPress: () => summary?.taskId ? router.replace({ pathname: '/task-details', params: { id: summary.taskId } }) : router.replace('/task-history') }]);
         return;
       }
+      const shortage=taskFundingInsufficient(err);
+      if(shortage){Alert.alert('Top up to secure this task', `Add ${formatNaira(shortage.shortfall)} to your wallet.`,[{text:'Not now',style:'cancel'},{text:'Top up',onPress:()=>router.push({pathname:'/wallet',params:{topUpAmount:String(shortage.shortfall)}})}]);return;}
       Alert.alert('Could not confirm hire', err instanceof Error ? err.message : 'Please try again.');
     },
   });
+
+  const refreshSummary=summaryQ.refetch;
+  useFocusEffect(useCallback(()=>{void refreshSummary();},[refreshSummary]));
 
   // ---- Terminal state: hired ----
   if (step === 'hired') {
@@ -137,7 +144,7 @@ export default function TaskAgreementScreen() {
           <Pressable hitSlop={8} onPress={() => router.back()} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
           </Pressable>
-          <Text style={styles.headerTitle}>Confirm & Pay</Text>
+          <Text style={styles.headerTitle}>Secure this task</Text>
           <View style={styles.placeholderButton} />
         </View>
         <View style={styles.fullscreenCenter}>
@@ -172,7 +179,7 @@ export default function TaskAgreementScreen() {
         <Pressable hitSlop={8} onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle}>Confirm & Pay</Text>
+        <Text style={styles.headerTitle}>Secure this task</Text>
         <View style={styles.placeholderButton} />
       </View>
 
@@ -187,17 +194,12 @@ export default function TaskAgreementScreen() {
             <DetailRow label="Task" value={summary.taskTitle} />
             <DetailRow label="Tasker" value={taskerLabel(summary.tasker)} />
             <DetailRow label="Task Amount" value={formatNaira(summary.taskAmount)} />
-            <DetailRow
-              label={`Fee included (${Math.round(summary.feeRate * 100)}%)`}
-              value={formatNaira(summary.platformFee)}
-            />
-            <Text style={styles.walletBalance}>The platform fee is deducted from the tasker’s payout, not added to your total.</Text>
             <DetailRow label="Already in escrow" value={formatNaira(summary.alreadyHeld)} />
             <DetailRow label="From wallet now" value={formatNaira(summary.additionalCharge)} />
             {summary.refundDue > 0 ? <DetailRow label="Refund to wallet" value={formatNaira(summary.refundDue)} /> : null}
             <View style={styles.divider} />
             <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>Total</Text>
+              <Text style={styles.priceLabel}>Held in escrow</Text>
               <Text style={styles.priceValue}>{formatNaira(summary.total)}</Text>
             </View>
           </View>
@@ -205,7 +207,7 @@ export default function TaskAgreementScreen() {
           <View style={styles.escrowBanner}>
             <Ionicons name="shield-checkmark" size={20} color="#0d6639" />
             <Text style={styles.escrowText}>
-              Escrow Protected, your payment is only released when the task is complete.
+              This money is held safely by TaskHub. Nobody is paid until the work is done. If you cancel before then, it goes back to your wallet.
             </Text>
           </View>
         </View>
@@ -253,10 +255,10 @@ export default function TaskAgreementScreen() {
 
       <View style={[styles.bottomPayBar, { paddingBottom: insets.bottom + 16 }]}>
         {canConfirm && !summary.sufficientBalance ? (
-          <PrimaryButton label="Fund Wallet" onPress={() => router.push('/wallet')} />
+          <PrimaryButton label={`Top up ${formatNaira(shortfall)}`} onPress={() => router.push({pathname:'/wallet',params:{topUpAmount:String(shortfall)}})} />
         ) : (
           <PrimaryButton
-            label={summary.additionalCharge > 0 ? `Pay ${formatNaira(summary.additionalCharge)} from wallet & hire` : 'Confirm hire using escrow'}
+            label={`Hire and hold ${formatNaira(summary.total)}`}
             disabled={!canConfirm || summaryQ.isFetching || pay.isPending}
             onPress={() => { if (!pay.isPending && canConfirm) pay.mutate(); }}
           />

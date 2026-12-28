@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { handleTaskFundingError } from '@/lib/task-funding-prompt';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -169,7 +168,7 @@ export default function ChatScreen() {
       queryClient.invalidateQueries({ queryKey: ['chat'] });
     },
     onError: (err) => {
-      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
+
       Alert.alert('Message not sent', err instanceof Error ? err.message : 'Please try again.');
     },
   });

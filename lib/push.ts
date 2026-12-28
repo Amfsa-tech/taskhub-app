@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { AppState, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import { queryClient } from '@/lib/query-client';
 
 type NotificationsModule = typeof import('expo-notifications');
@@ -30,7 +30,11 @@ export function isRegisteredPushId(id: unknown): id is string {
   return typeof id === 'string' && /^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]+\]$/.test(id);
 }
 
+let roleResolver: ((role:'user'|'tasker')=>Promise<void>) | null = null;
+export function setPushRoleResolver(resolver: typeof roleResolver) { roleResolver=resolver; }
+const openingResponses=new Set<string>();
 type PushData = {
+  recipientRole?: 'user'|'tasker';
   type?: string;
   taskId?: string;
   conversationId?: string;
@@ -56,17 +60,29 @@ function openFromNotification(data: PushData) {
   }
 }
 
-function handleResponse(response: import('expo-notifications').NotificationResponse) {
+async function handleResponse(response: import('expo-notifications').NotificationResponse) {
   const sdk = getNotifications();
   if (!sdk || response.actionIdentifier !== sdk.DEFAULT_ACTION_IDENTIFIER) return;
   const id = response.notification.request.identifier;
   if (handledResponses.has(id)) return;
   if (!navigationReady) { pendingResponse = response; return; }
+  if(openingResponses.has(id))return;
+  if(openingResponses.size){pendingResponse=response;return;}
+  const data=response.notification.request.content.data as PushData;
+  if(data.recipientRole==='user'||data.recipientRole==='tasker') {
+    if(!roleResolver){pendingResponse=response;return;}
+    openingResponses.add(id);
+    try { await roleResolver(data.recipientRole); }
+    catch(error){pendingResponse=response;Alert.alert('Could not open notification',error instanceof Error?error.message:'Please try again.',[{text:'Later',style:'cancel'},{text:'Retry',onPress:()=>{void handleResponse(response)}}]);return;}
+    finally{openingResponses.delete(id);}
+  }
   handledResponses.add(id);
   if (handledResponses.size > 100) handledResponses.delete(handledResponses.values().next().value!);
+  const nextResponse = pendingResponse && pendingResponse !== response ? pendingResponse : undefined;
   pendingResponse = undefined;
   openFromNotification(response.notification.request.content.data as PushData);
   void sdk.clearLastNotificationResponseAsync().catch(() => {});
+  if(nextResponse)void handleResponse(nextResponse);
 }
 export function setPushNavigationReady(ready: boolean) {
   navigationReady = ready;

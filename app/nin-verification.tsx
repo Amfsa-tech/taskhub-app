@@ -50,6 +50,8 @@ export default function NinVerificationScreen() {
   const queryClient = useQueryClient();
   const accountQ = useVerificationStatus();
   const recordQ = useKycStatus();
+  const authExpired = [accountQ.error, recordQ.error].some(error=>error instanceof ApiError && error.status===401);
+  useEffect(()=>{if(authExpired)router.replace('/login-form');},[authExpired,router]);
   const providers = useKycProviders(accountType === 'tasker');
   const qoreidEnabled = kycProviderEnabled(providers.data, 'qoreid');
   const diditEnabled = kycProviderEnabled(providers.data, 'didit');
@@ -203,7 +205,7 @@ export default function NinVerificationScreen() {
         style={styles.flex}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 20 }]}
         showsVerticalScrollIndicator={false}>
-        {resultPhase !== 'idle' ? (
+        {authExpired ? <ActivityIndicator color={COLORS.brand} /> : resultPhase !== 'idle' ? (
           <View style={styles.formContainer}>
             {resultPhase === 'checking' && <ActivityIndicator color={COLORS.brand} />}
             <Text accessibilityLiveRegion="polite" style={styles.instructions}>

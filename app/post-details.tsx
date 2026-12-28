@@ -106,7 +106,7 @@ export default function PostDetailsScreen() {
           showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <Text style={styles.title}>Task details</Text>
-            <Text style={styles.subtitle}>Tell us more about what you need.</Text>
+            <Text style={styles.subtitle}>Posting and chatting are free. You only add money when you hire someone.</Text>
           </View>
 
           <View style={styles.fields}>
@@ -177,7 +177,7 @@ export default function PostDetailsScreen() {
                   <Text style={{ color: COLORS.brand, fontFamily: 'Geist_600SemiBold', fontSize: 14 }}>Remove deadline</Text>
                 </Pressable>
               ) : null}
-              <Text style={styles.helper}>Last day taskers can bid. With no bids by then, the task closes and its budget returns to your wallet. Leave blank to keep bidding open.</Text>
+              <Text style={styles.helper}>Last day taskers can bid. With no bids by then, the task closes. Any money already held for it returns to your wallet. Leave blank to keep bidding open.</Text>
               {showDeadlinePicker ? (
                 <CalendarOverlay
                   value={draft.biddingDeadline ? new Date(`${draft.biddingDeadline}T12:00:00`) : new Date()}

@@ -11,7 +11,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack, usePathname, useRootNavigationState, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -21,7 +21,7 @@ import { useAppStateFocus } from '@/hooks/use-app-state-focus';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { setEmailVerificationHandler } from '@/lib/api/client';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
-import { initPush, isPushNavigationPathReady, setPushNavigationReady } from '@/lib/push';
+import { initPush, isPushNavigationPathReady, setPushNavigationReady, setPushRoleResolver } from '@/lib/push';
 import { queryClient } from '@/lib/query-client';
 
 import { LocationProvider } from '@/context/LocationContext';
@@ -129,10 +129,22 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const colorScheme = useColorScheme();
-  const { isBootstrapping, accountType, user } = useAuth();
+  const { isBootstrapping, accountType, user, switchMode } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const navigationKey = useRootNavigationState()?.key;
+  const notificationRoleRef=useRef(accountType);
+  notificationRoleRef.current=accountType;
+  useEffect(()=>{
+    setPushRoleResolver(async role=>{
+      if(role===notificationRoleRef.current)return;
+      const result=await switchMode();
+      if(result.accountType!==role || result.kind!=='switched' || !result.user)throw new Error('Please sign in to the account that received this notification.');
+      notificationRoleRef.current=result.accountType;
+    });
+    return ()=>setPushRoleResolver(null);
+  },[accountType,switchMode]);
+
 
   useEffect(() => {
     setPushNavigationReady(Boolean(navigationKey && !isBootstrapping && accountType && user && isPushNavigationPathReady(pathname)));

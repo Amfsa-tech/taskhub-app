@@ -11,7 +11,6 @@ import { PrimaryButton } from '@/components/taskhub/primary-button';
 import { useNewPost } from '@/hooks/use-new-post';
 import { ScreenHeader } from '@/components/taskhub/screen-header';
 import { inviteTasker } from '@/lib/api/bids';
-import { handleTaskFundingError } from '@/lib/task-funding-prompt';
 import { useUserTasks } from '@/lib/api/queries';
 import { formatNaira, formatShortDate, locationLabel } from '@/lib/api/tasks';
 
@@ -58,7 +57,7 @@ export default function ChooseExistingTaskScreen() {
       ]);
     },
     onError: (err) => {
-      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
+
       Alert.alert('Could not send invite', err instanceof Error ? err.message : 'Please try again.');
     },
   });

@@ -17,6 +17,7 @@ function load(file, mocks) {
     if (name in mocks) return mocks[name];
     if (name === '@/components/logistics/logistics-entry') return { LogisticsEntry: () => null };
     if (name === '@/components/taskhub/keyboard-form-sheet') return {KeyboardFormSheet: props => React.createElement('Modal',props,props.children),workNoteStyle:{}};
+    if (name === '@/components/taskhub/payment-secured-badge') return {PaymentSecuredBadge:()=>null};
     if (name.startsWith('@/lib/task-') || name === '@/lib/use-task-urgency') return load(name.slice(2) + '.ts', mocks);
     if (name === '@/components/taskhub/tasks-screen') return { __esModule: true, default: load('components/taskhub/tasks-screen.tsx', mocks) };
     if (name === '@/components/taskhub/task-filters') return { TaskFilters: () => null };
@@ -33,6 +34,9 @@ function harness(platform = 'android') {
   const state = { summary, refreshed: 0, charged: 0, fail: false, alerts: [], routes: [] };
   const draft = { title: 'Write content', description: 'A detailed task description for the writer', budget: '1000', location: 'Heritage Mall', mainCategory: { name: 'local_services' }, subCategories: [], images: [], tags: [], isBiddingEnabled: true, biddingDeadline: '', university: null };
   const mocks = {
+    '@react-navigation/native': {useFocusEffect(){}},
+    '@/lib/price-guidance': {categoryPriceGuidance:()=>null,priceGuidanceSummary:()=>''},
+    '@/lib/api/client':{ApiError:class ApiError extends Error{}},
     '@/components/taskhub/keyboard-form-sheet': { KeyboardFormSheet: props => React.createElement('Modal', props, props.children), workNoteStyle: {} },
     'react-native': { View: 'View', Text: 'Text', Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', TextInput: 'TextInput', Switch: 'Switch', KeyboardAvoidingView: 'KeyboardAvoidingView', Keyboard: { dismiss() {} }, ActivityIndicator: 'ActivityIndicator', Platform: { OS: platform }, StyleSheet: { create: x => x }, Alert: { alert: (...args) => state.alerts.push(args) } },
     'expo-router': { useRouter: () => ({ back() {}, push: x => state.routes.push(x), replace: x => state.routes.push(x) }), useLocalSearchParams: () => ({ bidId: 'offer-1' }) },
@@ -63,9 +67,10 @@ const text = renderer => JSON.stringify(renderer.toJSON());
 test('mobile confirms a fully escrow-funded hire even with a zero wallet', async () => {
   const h = harness(), { renderer } = await h.render('app/task-agreement.tsx');
   assert.match(text(renderer), /Task escrow/);
+  assert.doesNotMatch(text(renderer), /Fee included|platform fee/i);
   assert.match(text(renderer), /No additional wallet payment/);
   const button = renderer.root.findByType('PrimaryButton');
-  assert.equal(button.props.label, 'Confirm hire using escrow');
+  assert.equal(button.props.label, 'Hire and hold ₦1,000');
   assert.equal(button.props.disabled, false);
   await act(async () => { button.props.onPress(); });
   assert.equal(h.state.charged, 1);
@@ -77,7 +82,7 @@ test('mobile shows only the additional charge and preserves refund information',
   const h = harness();
   Object.assign(h.state.summary, { total: 1250, additionalCharge: 250, walletBalance: 100, sufficientBalance: false });
   const { renderer, update } = await h.render('app/task-agreement.tsx');
-  assert.equal(renderer.root.findByType('PrimaryButton').props.label, 'Fund Wallet');
+  assert.equal(renderer.root.findByType('PrimaryButton').props.label, 'Top up ₦150');
   assert.match(text(renderer), /₦150/);
   Object.assign(h.state.summary, { total: 700, additionalCharge: 0, refundDue: 300, sufficientBalance: true });
   await update();
@@ -176,7 +181,8 @@ test('mobile separates hire requests from bid counts and waits for confirmed con
     '@/lib/auth/auth-context': { useAuth: () => ({ accountType: 'user', user: {} }) },
     '@/lib/api/queries': { useTask: () => ({ data: { task } }), useTaskMatches: () => ({ data: { matches: [] } }), useTaskerBids: () => ({ data: { bids: [] } }) },
     '@/lib/api/tasks': { formatNaira: x => `₦${x}`, locationLabel: () => 'Heritage Mall', statusLabel: x => x },
-    '@/lib/api/bids': {}, '@/lib/api/chat': {},
+    '@/lib/price-guidance': {categoryPriceGuidance:()=>null,priceGuidanceSummary:()=>''},
+    '@/lib/api/bids': {}, '@/lib/api/chat': {}, '@/lib/api/client':{ApiError:class ApiError extends Error{}},
     '@/components/taskhub/invite-to-bid-modal': { InviteToBidModal: () => null },
     '@/components/taskhub/ready-to-hire-modal': { ReadyToHireModal: () => null },
     '@/components/taskhub/task-actions-modal': { TaskActionsModal: () => null },

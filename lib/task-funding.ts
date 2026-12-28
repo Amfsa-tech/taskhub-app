@@ -53,9 +53,9 @@ export function taskFundingInsufficient(error: unknown): Pick<TaskFundingDetails
   if (!(error instanceof ApiError) || error.status !== 402) return null;
   const data = bodyOf(error);
   if (!data || data.code !== 'INSUFFICIENT_FUNDS') return null;
-  return { amount: toNumber(data.amount), walletBalance: toNumber(data.walletBalance), shortfall: toNumber(data.shortfall) };
+  return { amount: toNumber(data.amountDue ?? data.amount), walletBalance: toNumber(data.walletBalance), shortfall: toNumber(data.shortfall) };
 }
 
 export function taskFundingPrompt(amount: number): string {
-  return `Fund ₦${amount.toLocaleString()} to talk to taskers. It's held safely and only paid when the work is done.`;
+  return `To hire, hold ₦${amount.toLocaleString()} in escrow. It is not paid to anyone until the work is done, and it returns to your wallet if you cancel.`;
 }

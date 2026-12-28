@@ -47,3 +47,31 @@ test('native configuration uses Expo notifications and preserves app identifiers
  assert.ok(config.plugins.some(plugin=>Array.isArray(plugin)&&plugin[0]==='expo-notifications'));assert.ok(!JSON.stringify(config).toLowerCase().includes('onesignal'));
  const actual=configure({config});assert.equal(actual.ios.bundleIdentifier,'com.amfsatech.taskhub');assert.equal(actual.android.package,'com.taskhub.connect');assert.equal(actual.android.googleServicesFile,config.android.googleServicesFile);
 });
+
+test('role-targeted taps switch before opening, while legacy taps retain the current role',async()=>{
+ const f=pushFixture();f.api.initPush();f.api.setPushNavigationReady(true);
+ let finish;const calls=[];
+ f.api.setPushRoleResolver(async role=>{calls.push(role);await new Promise(resolve=>finish=resolve)});
+ f.tap(response('role-switch',{recipientRole:'user',taskId:'customer-task'}));
+ assert.deepEqual(calls,['user']);assert.equal(f.routes.length,0);
+ f.tap(response('role-switch',{recipientRole:'user',taskId:'customer-task'}));
+ assert.equal(calls.length,1);finish();await flush();
+ assert.equal(f.routes[0].params.id,'customer-task');
+ f.tap(response('legacy-task',{taskId:'legacy-task'}));
+ assert.equal(calls.length,1);assert.equal(f.routes[1].params.id,'legacy-task');
+});
+
+test('a failed role switch never opens or consumes the destination, and can be retried',async()=>{
+ const f=pushFixture();f.api.initPush();f.api.setPushNavigationReady(true);
+ f.api.setPushRoleResolver(async()=>{throw new Error('Offline')});
+ f.tap(response('failed-role',{recipientRole:'user',taskId:'customer-task'}));await flush();
+ assert.equal(f.routes.length,0);assert.equal(f.calls.filter(c=>c[0]==='clearResponse').length,0);
+ const alert=f.calls.find(c=>c[0]==='alert');assert.ok(alert);
+ f.api.setPushRoleResolver(async()=>{});alert[3].find(b=>b.text==='Retry').onPress();await flush();assert.equal(f.routes[0].params.id,'customer-task');
+});
+test('different notification taps serialize account switches',async()=>{
+ const f=pushFixture();f.api.initPush();f.api.setPushNavigationReady(true);const roles=[],release=[];
+ f.api.setPushRoleResolver(role=>{roles.push(role);return new Promise(r=>release.push(r))});
+ f.tap(response('first-role',{recipientRole:'user',taskId:'first'}));f.tap(response('second-role',{recipientRole:'tasker',taskId:'second'}));
+ assert.deepEqual(roles,['user']);release[0]();await flush();assert.deepEqual(roles,['user','tasker']);assert.equal(f.routes[0].params.id,'first');release[1]();await flush();assert.equal(f.routes[1].params.id,'second');
+});

@@ -22,8 +22,14 @@
         "NSLocationWhenInUseUsageDescription": "Taskhub Connect uses your location while you use the app to suggest nearby taskers and help you set a task location. For example, we can show taskers near your current area.",
         "NSCameraUsageDescription": "TaskHub uses your camera to verify your identity with a document and selfie.",
         "NSMicrophoneUsageDescription": "TaskHub uses your microphone when identity verification requires a liveness video.",
-        "UIBackgroundModes": ["remote-notification"]
-      }
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
+      },
+      "associatedDomains": [
+        "applinks:ngtaskhub.com",
+        "applinks:www.ngtaskhub.com"
+      ]
     },
     "android": {
       "package": "com.taskhub.connect",
@@ -39,6 +45,28 @@
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "ngtaskhub.com",
+              "pathPrefix": "/taskers/"
+            },
+            {
+              "scheme": "https",
+              "host": "www.ngtaskhub.com",
+              "pathPrefix": "/taskers/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {

@@ -396,7 +396,6 @@ export default function TaskDetailsScreen() {
       Alert.alert('Invite sent', 'The tasker has been invited to bid on your task.');
     },
     onError: (err) => {
-      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
       Alert.alert('Could not send invite', errorMessage(err));
     },
   });
@@ -410,7 +409,7 @@ export default function TaskDetailsScreen() {
       Alert.alert('Hire request sent', 'We’ll let you know when the tasker responds.');
     },
     onError: (err) => {
-      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
+      if (handleTaskFundingError(err, { onTopUp: shortfall => router.push({pathname:'/wallet',params:{topUpAmount:String(shortfall)}}) })) return;
       Alert.alert('Could not send hire request', errorMessage(err));
     },
   });
@@ -478,7 +477,6 @@ export default function TaskDetailsScreen() {
       router.push({ pathname: '/chat', params: { id: conv._id, name: chatName } });
     },
     onError: (err) => {
-      if (handleTaskFundingError(err, { onTopUp: () => router.push('/wallet') })) return;
       Alert.alert('Could not open chat', errorMessage(err));
     },
   });

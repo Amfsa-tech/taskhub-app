@@ -28,12 +28,14 @@ const MIN_AMOUNT = 100;
 
 export function FundWalletModal({
   visible,
+  initialAmount,
   pending,
   onClose,
   onSubmit,
   onDismiss,
 }: {
   visible: boolean;
+  initialAmount?: number;
   pending?: boolean;
   onClose: () => void;
   onSubmit: (amount: number) => void;
@@ -45,10 +47,10 @@ export function FundWalletModal({
 
   useEffect(() => {
     if (visible) {
-      setAmount('');
+      setAmount(initialAmount && initialAmount > 0 ? String(Math.max(100,Math.ceil(initialAmount))) : '');
       setError(null);
     }
-  }, [visible]);
+  }, [visible, initialAmount]);
 
   const submit = () => {
     const value = Number(amount.replace(/[^\d.]/g, ''));

@@ -141,13 +141,13 @@ export default function ReceiptScreen() {
             <Text style={styles.label}>Payment Method</Text>
             <Text style={styles.value}>{display?.method}</Text>
           </View> : null}
-          {receipt.platformFee != null && (
+          {accountType === 'tasker' && receipt.platformFee != null && (
             <View style={styles.row}>
               <Text style={styles.label}>Platform Fee</Text>
               <Text style={styles.valueBold}>{formatNaira(receipt.platformFee)}</Text>
             </View>
           )}
-          {receipt.taskerReceived != null && (
+          {accountType === 'tasker' && receipt.taskerReceived != null && (
             <View style={styles.row}>
               <Text style={styles.label}>Tasker Received</Text>
               <Text style={styles.valueBold}>{formatNaira(receipt.taskerReceived)}</Text>

@@ -15,7 +15,7 @@ export function pushFixture(options={}) {
   getLastNotificationResponseAsync:async()=>state.lastResponse,
   clearLastNotificationResponseAsync:async()=>{calls.push(['clearResponse']);state.lastResponse=null;},
  };
- const native={Platform:{OS:state.os},AppState:{currentState:'active',addEventListener:(_,fn)=>{appListeners.add(fn);return{remove:()=>appListeners.delete(fn)};}}};
+ const native={Alert:{alert:(...args)=>calls.push(['alert',...args])},Platform:{OS:state.os},AppState:{currentState:'active',addEventListener:(_,fn)=>{appListeners.add(fn);return{remove:()=>appListeners.delete(fn)};}}};
  const mocks={
   'expo-constants':{__esModule:true,default:{executionEnvironment:state.environment,easConfig:{projectId:'existing-eas-project'}}},
   'react-native':native,'expo-device':{isDevice:state.device},

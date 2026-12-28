@@ -81,7 +81,7 @@ function TransactionRow({ tx }: { tx: WalletTransaction }) {
 export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { paymentReference } = useLocalSearchParams<{ paymentReference?: string }>();
+  const { paymentReference, topUpAmount } = useLocalSearchParams<{ paymentReference?: string; topUpAmount?: string }>();
   const returnReference = fundingReturnReference(paymentReference);
   const queryClient = useQueryClient();
   const { accountType, user } = useAuth();
@@ -103,6 +103,7 @@ export default function WalletScreen() {
 
   const [supportIssue, setSupportIssue] = useState<SupportIssue | null>(null);
   const [fundOpen, setFundOpen] = useState(false);
+  useEffect(()=>{if(topUpAmount && Number.isFinite(Number(topUpAmount)) && Number(topUpAmount)>0)setFundOpen(true);},[topUpAmount]);
   const [funding, setFunding] = useState(false);
   const fundingRef = useRef(false);
   const fundingDismissRef = useRef<((dismissed: boolean) => void) | null>(null);
@@ -496,6 +497,7 @@ export default function WalletScreen() {
       <SupportContactModal visible={supportIssue !== null} onClose={() => setSupportIssue(null)} issue={supportIssue ?? undefined} />
       <FundWalletModal
         visible={fundOpen}
+        initialAmount={Number(topUpAmount)||undefined}
         pending={funding}
         onClose={() => setFundOpen(false)}
         onSubmit={startFunding}
